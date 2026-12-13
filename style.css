@@ -600,3 +600,17 @@ fieldset.rentan legend { padding: 0 6px; font-family: var(--mono); font-size: 11
 .galeri-lain { margin-top: 16px; }
 .galeri-lain > summary { display: inline-flex; cursor: pointer; list-style: none; }
 .galeri-lain > summary::-webkit-details-marker { display: none; }
+
+/* ===== Login Authenticator & kelola pengurus (sinkron.js) ===== */
+.sinkron-dialog select { width: 100%; margin-bottom: 12px; }
+.sinkron-dialog code { font-family: var(--mono); font-size: 13px; word-break: break-all; user-select: all; }
+.sinkron-qr { display: grid; justify-items: center; gap: 4px; margin: 0 0 14px; }
+.sinkron-qr img { width: 180px; height: 180px; padding: 8px; border-radius: var(--r-kecil); background: #fff; }
+.sinkron-qr p { text-align: center; margin: 0; }
+.sinkron-lebar { width: min(640px, calc(100vw - 32px)); overflow: auto; }
+.adm-baris { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--garis); }
+.adm-info { display: grid; gap: 2px; }
+.adm-info small { color: var(--redup); font-size: 13px; }
+.adm-tambah { margin: 14px 0; }
+.adm-tambah summary { cursor: pointer; display: inline-flex; }
+.adm-tambah form { margin-top: 12px; }

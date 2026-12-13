@@ -1,17 +1,20 @@
-/* Sinkronisasi cloud RT 02 RW 08 Palebon (Supabase). Berkas terpisah: app.js tidak diubah.
+/* Sinkronisasi cloud RT 02 RW 08 Palebon (Supabase). Berkas terpisah: app.js hampir tidak diubah.
    Cara kerja:
-   - Pengunjung biasa: halaman publik memakai "ringkasan publik" (pengumuman, agenda, kontak pengurus, jumlah warga).
+   - Pengunjung biasa: halaman publik memakai "ringkasan publik" (pengumuman, agenda, kontak pengurus, galeri, jumlah warga).
      Tidak ada data pribadi warga di perangkat pengunjung dan panel pengurus tidak bisa dibuka.
-   - Pengurus: masuk dengan kode pengurus (Supabase Auth). Perangkat lalu "terhubung": data lengkap disalin ke
-     perangkat, setiap perubahan dikirim ke cloud, dan perubahan pengurus lain digabung (penggabungan 3 arah).
+   - Pengurus: masuk dengan email + kata sandi, lalu kode Google Authenticator (TOTP). Hanya sesi yang lolos kode
+     Authenticator (aal2) dan punya peran aktif yang boleh membaca/menulis data. Peran: super_admin dan pengurus.
+   - Perangkat pengurus "terhubung": data lengkap disalin ke perangkat, setiap perubahan dikirim ke cloud, dan
+     perubahan pengurus lain digabung (penggabungan 3 arah). Foto galeri disimpan di Supabase Storage.
+   - Super admin dapat menambah/menonaktifkan pengurus dan mereset sandi/Authenticator (fungsi server "kelola-pengurus").
    - Keamanan data ada di database (Row Level Security), bukan di berkas ini. Kunci di bawah adalah kunci PUBLIK. */
 (function () {
   'use strict';
 
   var CFG = {
-    url: 'https://qkshlnqohcimrlohwsnl.supabase.co',
-    kunci: 'sb_publishable_JZW1Apjubc90_0iz9cVR2A_4HglDABN',   // kunci publik (aman ditaruh di website)
-    email: 'pengurus@rt02rw08palebon.id'                         // akun bersama pengurus (dibuat di dasbor Supabase)
+    url: 'https://wqwzctkmourfnwiofggm.supabase.co',
+    kunci: 'sb_publishable_zpnYx8u8sVHDQVVpbYZRHA_XqpgQU6F',     // kunci publik (aman ditaruh di website)
+    fungsi: '/functions/v1/kelola-pengurus'                      // fungsi server khusus super admin
   };
 
   /* ===== Penggabungan 3 arah (fungsi murni, diuji terpisah) ===== */
@@ -143,8 +146,13 @@
     if (!r.ok) throw new Error('Kesalahan server (' + r.status + ')');
     return r;
   }
-  function simpanSesi(j) {
-    tulis(K_SESI, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)), user_id: j.user && j.user.id }));
+  function simpanSesi(j, info) {
+    var lama = sesi() || {}, u = j.user || {}; info = info || {};
+    tulis(K_SESI, JSON.stringify({
+      access_token: j.access_token, refresh_token: j.refresh_token,
+      expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)),
+      user_id: u.id || lama.user_id, email: u.email || lama.email, peran: info.peran || lama.peran
+    }));
   }
   var sedangRefresh = null;
   function tokenSah() {
@@ -156,19 +164,46 @@
       .then(function (j) { simpanSesi(j); sedangRefresh = null; return j.access_token; }, function (e) { sedangRefresh = null; throw e; });
     return sedangRefresh;
   }
-  function masuk(kode) {
-    return api('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: CFG.email, password: kode }) }).then(function (r) {
-      return r.json().then(function (j) {
-        if (r.status === 429) throw new Error('Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.');
-        if (r.status === 400 || r.status === 401) throw new Error('Kode pengurus salah.');
-        if (!r.ok) throw new Error('Tidak dapat masuk saat ini. Periksa koneksi internet.');
-        return j;
-      });
-    }).then(function (j) {
-      return api('/rest/v1/rpc/saya_pengurus', { method: 'POST', body: '{}' }, j.access_token).then(function (r) { return r.json(); }).then(function (ok) {
-        if (ok !== true) { api('/auth/v1/logout', { method: 'POST' }, j.access_token); throw new Error('Akun ini belum diizinkan sebagai pengurus.'); }
-        return j;
-      });
+  /* ===== Masuk: email + kata sandi + kode Google Authenticator (TOTP) ===== */
+  function jsonRespon(r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, j: j }; }); }
+  function masukSandi(email, sandi) {
+    return api('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: email, password: sandi }) }).then(jsonRespon).then(function (x) {
+      if (x.status === 429) throw new Error('Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.');
+      if (x.status === 400 || x.status === 401) throw new Error('Email atau kata sandi salah.');
+      if (!x.ok) throw new Error('Tidak dapat masuk saat ini. Periksa koneksi internet.');
+      return x.j;
+    });
+  }
+  // Peran akun (super_admin / pengurus) dari database; null bila akun belum diizinkan atau dinonaktifkan.
+  function cekPeran(token) {
+    return api('/rest/v1/rpc/saya_peran', { method: 'POST', body: '{}' }, token).then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { return typeof p === 'string' ? p : null; });
+  }
+  function keluarToken(token) { return api('/auth/v1/logout', { method: 'POST' }, token).catch(function () { return null; }); }
+  function ambilFaktor(token) {
+    return api('/auth/v1/user', {}, token).then(periksa).then(function (r) { return r.json(); }).then(function (u) {
+      return (u.factors || []).filter(function (f) { return f.factor_type === 'totp'; });
+    });
+  }
+  function bersihkanFaktor(token, daftar) {                           // buang pendaftaran Authenticator yang tidak selesai
+    return Promise.all(daftar.filter(function (f) { return f.status !== 'verified'; }).map(function (f) {
+      return api('/auth/v1/factors/' + encodeURIComponent(f.id), { method: 'DELETE' }, token).catch(function () { return null; });
+    }));
+  }
+  function buatFaktor(token) {
+    return api('/auth/v1/factors', { method: 'POST', body: JSON.stringify({ factor_type: 'totp', friendly_name: 'Authenticator ' + Date.now(), issuer: 'SAPA WARGA RT 02 RW 08' }) }, token).then(jsonRespon).then(function (x) {
+      if (!x.ok) throw new Error('Gagal menyiapkan Authenticator. Coba lagi.');
+      return x.j;
+    });
+  }
+  function verifikasi(token, faktorId, kode) {                        // hasilnya sesi baru dengan tingkat keamanan aal2
+    var dasar = '/auth/v1/factors/' + encodeURIComponent(faktorId);
+    return api(dasar + '/challenge', { method: 'POST', body: '{}' }, token).then(jsonRespon).then(function (c) {
+      if (!c.ok) throw new Error('Gagal memulai verifikasi. Coba lagi.');
+      return api(dasar + '/verify', { method: 'POST', body: JSON.stringify({ challenge_id: c.j.id, code: kode }) }, token).then(jsonRespon);
+    }).then(function (v) {
+      if (v.status === 429) throw new Error('Terlalu banyak percobaan. Tunggu sebentar.');
+      if (!v.ok) throw new Error('Kode salah atau sudah kedaluwarsa. Coba kode berikutnya.');
+      return v.j;
     });
   }
 
@@ -254,43 +289,97 @@
 
   /* ===== Antarmuka: dialog masuk, bilah info, kartu status ===== */
   var dlg = null, bar = null;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function bangunUI() {
     if (dlg) return;
     dlg = document.createElement('dialog'); dlg.className = 'sinkron-dialog'; dlg.setAttribute('aria-labelledby', 'sinkronJudul');
-    dlg.innerHTML = '<form id="sinkronForm" novalidate><h2 id="sinkronJudul">Masuk pengurus</h2>' +
-      '<p>Masukkan kode pengurus untuk membuka panel dan menyinkronkan data RT 02 RW 08.</p>' +
-      '<label for="sinkronKode">Kode pengurus</label>' +
-      '<input id="sinkronKode" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="64">' +
-      '<p class="sinkron-galat" id="sinkronGalat" role="alert" hidden></p>' +
-      '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="sinkronBatal">Batal</button><button type="submit" class="btn" id="sinkronKirim">Masuk</button></div></form>';
+    dlg.innerHTML = '<form id="sinkronForm" novalidate></form>';
     document.body.appendChild(dlg);
     bar = document.createElement('div'); bar.className = 'sinkron-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
     bar.innerHTML = '<span></span><button type="button" class="btn btn-kecil"></button>';
     document.body.appendChild(bar);
-    dlg.querySelector('#sinkronBatal').addEventListener('click', function () { dlg.close(); });
-    dlg.querySelector('#sinkronForm').addEventListener('submit', function (ev) {
+  }
+  // Satu dialog dipakai untuk semua langkah (masuk, kode Authenticator, pendaftaran, ganti kata sandi).
+  function tampilForm(o) {
+    bangunUI();
+    var f = dlg.querySelector('#sinkronForm');
+    f.innerHTML = '<h2 id="sinkronJudul">' + esc(o.judul) + '</h2>' + (o.petunjuk ? '<p>' + esc(o.petunjuk) + '</p>' : '') + (o.sisip || '') +
+      (o.kolom || []).map(function (k) {
+        return '<label for="' + k.id + '">' + esc(k.label) + '</label><input id="' + k.id + '" type="' + (k.type || 'text') + '"' + (k.auto ? ' autocomplete="' + k.auto + '"' : '') + (k.mode ? ' inputmode="' + k.mode + '"' : '') + (k.max ? ' maxlength="' + k.max + '"' : '') + ' autocapitalize="off" spellcheck="false">';
+      }).join('') +
+      '<p class="sinkron-galat" id="sinkronGalat" role="alert" hidden></p>' +
+      '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="sinkronBatal">' + esc(o.batal || 'Batal') + '</button><button type="submit" class="btn" id="sinkronKirim">' + esc(o.tombol || 'Lanjut') + '</button></div>';
+    f.onsubmit = function (ev) {
       ev.preventDefault();
-      var kode = dlg.querySelector('#sinkronKode').value, galat = dlg.querySelector('#sinkronGalat'), tombol = dlg.querySelector('#sinkronKirim');
-      galat.hidden = true;
-      if (kode.length < 6) { galat.textContent = 'Kode pengurus minimal 6 karakter.'; galat.hidden = false; return; }
-      tombol.disabled = true; tombol.textContent = 'Memeriksa…';
-      masuk(kode).then(function (j) { return hubungkan(j); }).catch(function (e) {
-        galat.textContent = (e && e.message) || 'Gagal masuk.'; galat.hidden = false; tombol.disabled = false; tombol.textContent = 'Masuk';
+      var nilai = {}; (o.kolom || []).forEach(function (k) { nilai[k.id] = f.querySelector('#' + k.id).value; });
+      var galat = f.querySelector('#sinkronGalat'), tombol = f.querySelector('#sinkronKirim'), teks = tombol.textContent;
+      galat.hidden = true; tombol.disabled = true; tombol.textContent = 'Memeriksa…';
+      Promise.resolve().then(function () { return o.kirim(nilai); }).catch(function (e) {
+        galat.textContent = (e && e.message) || 'Gagal. Coba lagi.'; galat.hidden = false; tombol.disabled = false; tombol.textContent = teks;
       });
-    });
+    };
+    f.querySelector('#sinkronBatal').onclick = function () { dlg.close(); };
+    if (!dlg.open) dlg.showModal();
+    var pertama = f.querySelector('input'); if (pertama) setTimeout(function () { pertama.focus(); }, 50);
+    return f;
   }
   function bukaMasuk() {
-    bangunUI(); var i = dlg.querySelector('#sinkronKode'); i.value = ''; dlg.querySelector('#sinkronGalat').hidden = true;
-    var t = dlg.querySelector('#sinkronKirim'); t.disabled = false; t.textContent = 'Masuk';
-    if (!dlg.open) dlg.showModal(); setTimeout(function () { i.focus(); }, 50);
+    tampilForm({
+      judul: 'Masuk pengurus',
+      petunjuk: 'Masuk dengan email dan kata sandi akun pengurus. Langkah berikutnya: kode 6 angka dari Google Authenticator.',
+      kolom: [
+        { id: 'sinkronEmail', label: 'Email', type: 'email', auto: 'username', mode: 'email', max: 120 },
+        { id: 'sinkronSandi', label: 'Kata sandi', type: 'password', auto: 'current-password', max: 128 }
+      ],
+      tombol: 'Lanjut',
+      kirim: function (n) {
+        var email = n.sinkronEmail.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Isi email dengan benar.');
+        if (n.sinkronSandi.length < 6) throw new Error('Kata sandi minimal 6 karakter.');
+        return masukSandi(email, n.sinkronSandi).then(function (j) {
+          return cekPeran(j.access_token).then(function (peran) {
+            if (!peran) { keluarToken(j.access_token); throw new Error('Akun ini belum diizinkan sebagai pengurus atau sudah dinonaktifkan. Hubungi super admin.'); }
+            return ambilFaktor(j.access_token).then(function (fak) {
+              var sah = fak.filter(function (x) { return x.status === 'verified'; })[0];
+              if (sah) return langkahKode(j.access_token, sah.id, peran);
+              return bersihkanFaktor(j.access_token, fak).then(function () { return langkahDaftar(j.access_token, peran); });
+            });
+          });
+        });
+      }
+    });
+  }
+  function kolomKode() { return [{ id: 'sinkronKode', label: 'Kode 6 angka', type: 'text', auto: 'one-time-code', mode: 'numeric', max: 7 }]; }
+  function bacaKode(n) { var kode = n.sinkronKode.replace(/\s/g, ''); if (!/^\d{6}$/.test(kode)) throw new Error('Kode terdiri dari 6 angka.'); return kode; }
+  function langkahKode(token, faktorId, peran) {
+    tampilForm({
+      judul: 'Kode Google Authenticator',
+      petunjuk: 'Buka aplikasi Google Authenticator di HP Anda, lalu ketik kode 6 angka untuk SAPA WARGA RT 02 RW 08. Kode berganti tiap 30 detik. Kehilangan HP? Minta super admin mengatur ulang Authenticator Anda.',
+      kolom: kolomKode(), tombol: 'Masuk',
+      kirim: function (n) { return verifikasi(token, faktorId, bacaKode(n)).then(function (j) { return hubungkan(j, peran); }); }
+    });
+  }
+  function langkahDaftar(token, peran) {
+    return buatFaktor(token).then(function (fak) {
+      var qr = fak.totp && fak.totp.qr_code, rahasia = fak.totp && fak.totp.secret;
+      var f = tampilForm({
+        judul: 'Pasang Google Authenticator',
+        petunjuk: 'Langkah satu kali. (1) Pasang aplikasi Google Authenticator di HP. (2) Pindai kode QR di bawah, atau ketik kunci manual. (3) Ketik kode 6 angka yang muncul.',
+        sisip: '<div class="sinkron-qr"><img id="sinkronQR" alt="Kode QR untuk Google Authenticator" width="180" height="180"><p>Kunci manual: <code id="sinkronRahasia"></code></p></div>',
+        kolom: kolomKode(), tombol: 'Aktifkan dan masuk',
+        kirim: function (n) { return verifikasi(token, fak.id, bacaKode(n)).then(function (j) { return hubungkan(j, peran); }); }
+      });
+      var img = f.querySelector('#sinkronQR'); if (img && qr) img.src = qr;
+      var c = f.querySelector('#sinkronRahasia'); if (c) c.textContent = rahasia || '';
+    });
   }
   function tampilBar(teks, aksi, fn) {
     bangunUI(); bar.querySelector('span').textContent = teks;
     var b = bar.querySelector('button'); b.textContent = aksi; b.onclick = function () { bar.hidden = true; fn(); }; bar.hidden = false;
   }
-  function hubungkan(j) {
+  function hubungkan(j, peran) {
     var sudahTerhubung = !!json(baca(K_DASAR));
-    simpanSesi(j);
+    simpanSesi(j, { peran: peran });
     var awal = sudahTerhubung ? Promise.resolve() : ambilCloud(j.access_token).then(function (jauh) {
       var lokalRaw = baca(KUNCI);
       if (jauh) {
@@ -305,7 +394,7 @@
     });
   }
   function putuskan() {
-    if (!window.confirm('Putuskan perangkat ini dari cloud?\n\nData di perangkat ini akan dihapus. Data tetap aman di cloud dan bisa dipulihkan dengan masuk lagi.')) return;
+    if (!window.confirm('Keluar dari perangkat ini?\n\nData di perangkat ini akan dihapus. Data tetap aman di cloud dan bisa dipulihkan dengan masuk lagi.')) return;
     sinkron().then(function () {
       var s = sesi();
       var selesai = function () { [K_SESI, K_DASAR, K_TERKIRIM, K_CADANGAN, KUNCI].forEach(hapus); try { SS.removeItem('website-rt-buka'); } catch (x) { /* abaikan */ } location.hash = '#/'; location.reload(); };
@@ -324,10 +413,125 @@
   function suntikKartu() {
     if (!terhubung() || document.getElementById('kartuCloud')) return;
     var anchor = document.getElementById('kartuLogo'); if (!anchor) return;
-    anchor.insertAdjacentHTML('beforebegin', '<section class="kartu" id="kartuCloud"><h2>Sinkronisasi cloud</h2><p class="petunjuk-logo" id="cloudStatus" aria-live="polite"></p><div class="baris-aksi"><button class="btn" type="button" id="cloudSinkron">Sinkronkan sekarang</button><button class="btn btn-hapus btn-kecil" type="button" id="cloudPutus">Putuskan perangkat ini</button></div></section>');
+    var s = sesi() || {}, admin = s.peran === 'super_admin';
+    anchor.insertAdjacentHTML('beforebegin', '<section class="kartu" id="kartuCloud"><h2>Akun &amp; sinkronisasi cloud</h2>' +
+      '<p class="petunjuk-logo">Masuk sebagai <b id="cloudAkun"></b> · ' + (admin ? 'Super admin' : 'Pengurus') + '</p>' +
+      '<p class="petunjuk-logo" id="cloudStatus" aria-live="polite"></p><div class="baris-aksi">' +
+      '<button class="btn" type="button" id="cloudSinkron">Sinkronkan sekarang</button>' +
+      '<button class="btn btn-garis" type="button" id="cloudSandi">Ganti kata sandi</button>' +
+      (admin ? '<button class="btn btn-garis" type="button" id="cloudKelola">Kelola pengurus</button>' : '') +
+      '<button class="btn btn-hapus btn-kecil" type="button" id="cloudPutus">Keluar dari perangkat ini</button></div></section>');
+    document.getElementById('cloudAkun').textContent = s.email || '';
     document.getElementById('cloudSinkron').addEventListener('click', function () { sinkron(); });
+    document.getElementById('cloudSandi').addEventListener('click', formSandi);
+    if (admin) document.getElementById('cloudKelola').addEventListener('click', bukaKelola);
     document.getElementById('cloudPutus').addEventListener('click', putuskan);
     tampilStatus();
+  }
+  function formSandi() {
+    tampilForm({
+      judul: 'Ganti kata sandi', petunjuk: 'Gunakan minimal 10 karakter dan jangan dipakai di tempat lain.',
+      kolom: [
+        { id: 'sinkronSandiBaru', label: 'Kata sandi baru', type: 'password', auto: 'new-password', max: 128 },
+        { id: 'sinkronSandiUlang', label: 'Ulangi kata sandi baru', type: 'password', auto: 'new-password', max: 128 }
+      ],
+      tombol: 'Simpan',
+      kirim: function (n) {
+        if (n.sinkronSandiBaru.length < 10) throw new Error('Kata sandi minimal 10 karakter.');
+        if (n.sinkronSandiBaru !== n.sinkronSandiUlang) throw new Error('Kedua kata sandi belum sama.');
+        return tokenSah().then(function (t) { return api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: n.sinkronSandiBaru }) }, t); }).then(jsonRespon).then(function (x) {
+          if (!x.ok) {
+            var m = String((x.j && (x.j.msg || x.j.message)) || '');
+            if (/different/i.test(m)) throw new Error('Kata sandi baru harus berbeda dari yang lama.');
+            if (/weak|short|characters/i.test(m)) throw new Error('Kata sandi terlalu lemah. Campur huruf, angka, dan simbol.');
+            throw new Error('Gagal mengganti kata sandi. Coba lagi.');
+          }
+          dlg.close(); tampilBar('Kata sandi berhasil diganti.', 'Tutup', function () { /* selesai */ });
+        });
+      }
+    });
+  }
+
+  /* ===== Kelola pengurus (khusus super admin; dijalankan di server lewat fungsi "kelola-pengurus") ===== */
+  var dlgAdm = null;
+  function panggilAdmin(aksi, muatan) {
+    return tokenSah().then(function (t) {
+      return fetch(CFG.url + CFG.fungsi, { method: 'POST', headers: { apikey: CFG.kunci, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ aksi: aksi }, muatan || {})) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('Gagal (' + r.status + ')')); return j; });
+    });
+  }
+  function sandiAcak() {
+    var huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', b = new Uint32Array(14), s = '';
+    window.crypto.getRandomValues(b); for (var i = 0; i < b.length; i++) s += huruf.charAt(b[i] % huruf.length);
+    return s;
+  }
+  function bukaKelola() {
+    if (!dlgAdm) { dlgAdm = document.createElement('dialog'); dlgAdm.className = 'sinkron-dialog sinkron-lebar'; dlgAdm.setAttribute('aria-labelledby', 'admJudul'); document.body.appendChild(dlgAdm); }
+    dlgAdm.innerHTML = '<h2 id="admJudul">Kelola pengurus</h2><p id="admPesan" class="petunjuk-logo" role="status">Memuat…</p><div id="admDaftar"></div>' +
+      '<details class="adm-tambah"><summary class="btn btn-garis">Tambah pengurus</summary><form id="admForm" novalidate>' +
+      '<label for="admNama">Nama</label><input id="admNama" maxlength="80" autocomplete="off">' +
+      '<label for="admEmail">Email</label><input id="admEmail" type="email" maxlength="120" autocomplete="off" autocapitalize="off">' +
+      '<label for="admSandi">Kata sandi sementara (minimal 10 karakter)</label><input id="admSandi" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<label for="admPeran">Peran</label><select id="admPeran"><option value="pengurus">Pengurus</option><option value="super_admin">Super admin</option></select>' +
+      '<p class="sinkron-galat" id="admGalat" role="alert" hidden></p>' +
+      '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="admAcak">Buat kata sandi acak</button><button type="submit" class="btn" id="admSimpan">Buat akun</button></div></form></details>' +
+      '<div class="baris-aksi"><button type="button" class="btn" id="admTutup">Tutup</button></div>';
+    var $ = function (id) { return dlgAdm.querySelector('#' + id); };
+    var pesan = function (t) { $('admPesan').textContent = t; };
+    function muat() {
+      return panggilAdmin('daftar').then(function (j) { gambar(j.pengguna || []); pesan((j.pengguna || []).length + ' akun. Pengurus baru diminta memasang Google Authenticator saat masuk pertama kali.'); }, function (e) { pesan(e.message || 'Gagal memuat.'); });
+    }
+    function aksi(nama, muatan, sukses) {
+      pesan('Memproses…');
+      return panggilAdmin(nama, muatan).then(function () { return muat().then(function () { pesan(sukses); }); }, function (e) { pesan(e.message || 'Gagal.'); });
+    }
+    function tombol(teks, fn, gaya) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-kecil ' + (gaya || 'btn-garis'); b.textContent = teks; b.addEventListener('click', fn); return b; }
+    function gambar(daftar) {
+      var w = $('admDaftar'); w.textContent = '';
+      daftar.forEach(function (p) {
+        var baris = document.createElement('div'); baris.className = 'adm-baris';
+        var info = document.createElement('div'); info.className = 'adm-info';
+        var n = document.createElement('b'); n.textContent = p.nama || p.email; info.appendChild(n);
+        var em = document.createElement('small'); em.textContent = p.email + (p.saya ? ' (Anda)' : ''); info.appendChild(em);
+        var lencana = document.createElement('small'); lencana.textContent = (p.peran === 'super_admin' ? 'Super admin' : 'Pengurus') + ' · ' + (p.aktif ? 'aktif' : 'NONAKTIF') + ' · Authenticator ' + (p.totp ? 'terpasang' : 'belum dipasang'); info.appendChild(lencana);
+        baris.appendChild(info);
+        if (!p.saya) {
+          var a = document.createElement('div'); a.className = 'baris-aksi';
+          a.appendChild(tombol(p.aktif ? 'Nonaktifkan' : 'Aktifkan', function () { aksi('aktif', { id: p.id, aktif: !p.aktif }, p.aktif ? 'Akun dinonaktifkan.' : 'Akun diaktifkan.'); }));
+          a.appendChild(tombol(p.peran === 'super_admin' ? 'Jadikan pengurus' : 'Jadikan super admin', function () {
+            if (window.confirm('Ubah peran ' + (p.nama || p.email) + '?')) aksi('peran', { id: p.id, peran: p.peran === 'super_admin' ? 'pengurus' : 'super_admin' }, 'Peran diubah.');
+          }));
+          a.appendChild(tombol('Reset kata sandi', function () {
+            var baru = window.prompt('Kata sandi sementara baru untuk ' + (p.nama || p.email) + ' (minimal 10 karakter):', sandiAcak());
+            if (baru) aksi('reset_sandi', { id: p.id, sandi: baru }, 'Kata sandi diganti. Sampaikan kata sandi sementara itu lewat jalur aman.');
+          }));
+          a.appendChild(tombol('Reset Authenticator', function () {
+            if (window.confirm('Hapus Authenticator ' + (p.nama || p.email) + '? Orang ini harus memasang ulang saat masuk berikutnya.')) aksi('reset_totp', { id: p.id }, 'Authenticator direset.');
+          }));
+          a.appendChild(tombol('Hapus akun', function () {
+            if (window.confirm('Hapus akun ' + (p.nama || p.email) + ' secara permanen?')) aksi('hapus', { id: p.id }, 'Akun dihapus.');
+          }, 'btn-hapus'));
+          baris.appendChild(a);
+        }
+        w.appendChild(baris);
+      });
+    }
+    $('admTutup').addEventListener('click', function () { dlgAdm.close(); });
+    $('admAcak').addEventListener('click', function () { $('admSandi').value = sandiAcak(); });
+    $('admForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var galat = $('admGalat'), email = $('admEmail').value.trim().toLowerCase(), sandi = $('admSandi').value;
+      galat.hidden = true;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { galat.textContent = 'Isi email dengan benar.'; galat.hidden = false; return; }
+      if (sandi.length < 10) { galat.textContent = 'Kata sandi sementara minimal 10 karakter.'; galat.hidden = false; return; }
+      $('admSimpan').disabled = true;
+      panggilAdmin('buat', { nama: $('admNama').value.trim(), email: email, sandi: sandi, peran: $('admPeran').value }).then(function () {
+        $('admForm').reset(); $('admSimpan').disabled = false; return muat().then(function () { pesan('Akun dibuat. Sampaikan email dan kata sandi sementara lewat jalur aman; pengurus akan diminta memasang Authenticator saat masuk pertama kali.'); });
+      }, function (e) { $('admSimpan').disabled = false; galat.textContent = e.message || 'Gagal membuat akun.'; galat.hidden = false; });
+    });
+    muat();
+    dlgAdm.showModal();
   }
 
   /* ===== Foto galeri kegiatan (Supabase Storage, bucket publik "galeri") ===== */
