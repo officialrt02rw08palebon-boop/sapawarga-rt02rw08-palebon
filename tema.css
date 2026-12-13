@@ -1,0 +1,12 @@
+/* kredit-maliki: Template oleh Maliki Saputra (@malikisaputra) — https://malikisaputra.biz.id. Lisensi Nonkomersial Maliki Studio: wajib kredit, dilarang dijual (lihat LICENSE). */
+/* TEMA — diubah otomatis oleh customizer Maliki Studio */
+:root {
+  --tema-utama: #17365D;    /* warna brand utama (tombol, tautan, sorotan): Navy Blue */
+  --tema-aksen: #F2A541;    /* warna aksen kedua (badge, grafik, highlight): Orange */
+  --tema-radius: 14px;      /* sudut kartu/tombol */
+  --tema-font: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --tema-latar: #F5F7FA;   /* latar halaman: putih keabu-abuan */
+  --tema-panel: #FFFFFF;   /* kartu/panel/form */
+  --tema-nav: #FFFFFF;     /* sidebar/header/nav bawah */
+  --tema-teks: #17365D;    /* teks utama: Navy Blue */
+}

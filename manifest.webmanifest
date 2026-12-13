@@ -1,0 +1,12 @@
+{
+  "name": "(SAPA WARGA) Sistem Informasi dan Pelayanan Warga RT 02 RW 08 Palebon",
+  "short_name": "SAPA WARGA",
+  "description": "Pengumuman, agenda, iuran, kas, dan surat pengantar warga RT 02 RW 08 Palebon",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F7FA",
+  "theme_color": "#17365D",
+  "lang": "id",
+  "icons": [{ "src": "ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
