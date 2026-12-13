@@ -359,18 +359,32 @@
       kirim: function (n) { return verifikasi(token, faktorId, bacaKode(n)).then(function (j) { return hubungkan(j, peran); }); }
     });
   }
+  // API Supabase mengirim qr_code sebagai teks SVG mentah (SDK-lah yang menambah awalan "data:").
+  // Di sini dua-duanya ditangani, dan SVG di-encode penuh agar karakter "#" tidak memotong gambar.
+  function srcQR(qr) {
+    if (typeof qr !== 'string') return '';
+    var svg = qr;
+    if (/^data:/i.test(svg)) { svg = svg.slice(svg.indexOf(',') + 1); if (/%3C/i.test(svg)) { try { svg = decodeURIComponent(svg); } catch (x) { return ''; } } }
+    var awal = svg.indexOf('<svg'); if (awal < 0) return '';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.slice(awal));
+  }
+  function kunciManual(k) { return String(k || '').replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim(); }
   function langkahDaftar(token, peran) {
     return buatFaktor(token).then(function (fak) {
       var qr = fak.totp && fak.totp.qr_code, rahasia = fak.totp && fak.totp.secret;
       var f = tampilForm({
         judul: 'Pasang Google Authenticator',
         petunjuk: 'Langkah satu kali. (1) Pasang aplikasi Google Authenticator di HP. (2) Pindai kode QR di bawah, atau ketik kunci manual. (3) Ketik kode 6 angka yang muncul.',
-        sisip: '<div class="sinkron-qr"><img id="sinkronQR" alt="Kode QR untuk Google Authenticator" width="180" height="180"><p>Kunci manual: <code id="sinkronRahasia"></code></p></div>',
+        sisip: '<div class="sinkron-qr"><img id="sinkronQR" alt="Kode QR untuk Google Authenticator" width="180" height="180"><p class="sinkron-galat" id="sinkronQRGagal" hidden>Kode QR tidak tampil. Pakai tombol di bawah atau ketik kunci manual.</p><a class="btn btn-garis btn-kecil" id="sinkronBuka" hidden>Buka di aplikasi Authenticator</a><p>Kunci manual (jenis: berbasis waktu): <code id="sinkronRahasia"></code></p></div>',
         kolom: kolomKode(), tombol: 'Aktifkan dan masuk',
         kirim: function (n) { return verifikasi(token, fak.id, bacaKode(n)).then(function (j) { return hubungkan(j, peran); }); }
       });
-      var img = f.querySelector('#sinkronQR'); if (img && qr) img.src = qr;
-      var c = f.querySelector('#sinkronRahasia'); if (c) c.textContent = rahasia || '';
+      var img = f.querySelector('#sinkronQR'), src = srcQR(qr), gagal = f.querySelector('#sinkronQRGagal');
+      var tampilGagal = function () { if (img) img.hidden = true; if (gagal) gagal.hidden = false; };
+      if (img) { img.onerror = tampilGagal; if (src) img.src = src; else tampilGagal(); }
+      var uri = fak.totp && fak.totp.uri, buka = f.querySelector('#sinkronBuka');
+      if (buka && typeof uri === 'string' && /^otpauth:\/\//i.test(uri)) { buka.href = uri; buka.hidden = false; }   // hanya skema otpauth
+      var c = f.querySelector('#sinkronRahasia'); if (c) c.textContent = kunciManual(rahasia);
     });
   }
   function tampilBar(teks, aksi, fn) {
