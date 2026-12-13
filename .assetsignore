@@ -1,0 +1,9 @@
+.git
+.claude
+supabase
+wrangler.jsonc
+.assetsignore
+*.md
+LICENSE
+license
+netlify.toml
