@@ -15,6 +15,8 @@ Ringkasan untuk Cursor, Copilot, Codex, dan agen lain. Panduan lengkap: `.claude
 - Setiap berkas situs berubah, naikkan `CACHE` di `sw.js`, jika tidak HP pengurus tetap memakai berkas lama.
 - API Auth Supabase dipanggil langsung lewat REST (tanpa SDK). `totp.qr_code` dari API berupa teks SVG mentah (SDK-lah yang menambah awalan `data:`); `srcQR()` di `sinkron.js` menangani keduanya. Uji dengan format API mentah, bukan hanya format SDK.
 - Pintu panel: perangkat belum terhubung -> login email + sandi + Authenticator (`bukaMasuk`); sudah terhubung -> kode Authenticator tiap sesi baru (`bukaKodePanel`). PIN bawaan template tidak boleh dihidupkan kembali.
+- Ekspor/impor memakai Excel (.xlsx) lewat `xlsx.js` buatan sendiri (tanpa pustaka luar; terdaftar di `sw.js`). Jangan kembali ke CSV dan jangan menambah pustaka pihak ketiga. NIK, No. KK, dan WA dipaksa berformat teks agar angka panjang tidak rusak.
+- PIN panel di Pengaturan sudah dihapus: akses panel hanya lewat akun + Authenticator.
 - Jangan menaruh kunci rahasia (`service_role`, secret key) di repo. Kunci di `sinkron.js` hanya kunci publik.
 - Berkas `*.md`, `supabase/`, `.claude/` sengaja tidak tayang (`.assetsignore`). Nama di `wrangler.jsonc` harus sama dengan nama proyek di Cloudflare.
 

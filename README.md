@@ -33,13 +33,13 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 - **Kas RT:** pemasukan dan pengeluaran per kategori, saldo, grafik.
 - **Pengumuman, agenda, dan galeri:** dikelola dari panel, tampil di halaman publik.
 - **Surat pengantar:** isi otomatis dari data warga, nomor surat otomatis, siap cetak A4 atau simpan PDF.
-- **Ekspor dan impor:** CSV dan cadangan JSON.
+- **Ekspor dan impor Excel (.xlsx):** data warga, kas, dan iuran dapat diekspor; warga dan kas dapat diimpor kembali. Cadangan lengkap tetap berupa JSON.
 - **Tampilan:** mode terang atau gelap, warna dan huruf bisa diatur. Bisa dipasang di HP (PWA).
 
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v11` menjadi `v11`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v12` menjadi `v13`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan
@@ -59,6 +59,7 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 ├── data.js               skema dan data contoh (fiktif)
 ├── app.js                logika aplikasi (router, warga, iuran, kas, surat)
 ├── sinkron.js            login Authenticator, sinkronisasi Supabase, galeri, kelola pengurus
+├── xlsx.js               pembaca dan penulis berkas Excel (.xlsx), tanpa pustaka luar
 ├── sw.js                 service worker (offline); naikkan CACHE tiap perubahan
 ├── manifest.webmanifest  info PWA
 ├── wrangler.jsonc        konfigurasi deploy Cloudflare

@@ -1,7 +1,7 @@
 /* kredit-maliki: Template oleh Maliki Saputra (@malikisaputra) — https://malikisaputra.biz.id. Lisensi Nonkomersial Maliki Studio: wajib kredit, dilarang dijual (lihat LICENSE). */
 /* Website RT/RW — aplikasi statis (tanpa server). Data di localStorage perangkat ini.
    Susunan: 1) utilitas  2) data & simpan  3) tema  4) router & kerangka  5) halaman publik
-            6) halaman pengurus (ringkas, warga, iuran, kas, info, surat, pengaturan)  7) modal/toast  8) CSV/JSON  9) mulai */
+            6) halaman pengurus (ringkas, warga, iuran, kas, info, surat, pengaturan)  7) modal/toast  8) Excel/JSON  9) mulai */
 (function () {
   'use strict';
 
@@ -493,7 +493,7 @@
   function asalTujuan(m) { return m.jenis === 'pindah_masuk' ? (m.asal ? 'Dari ' + m.asal : '') : (m.tujuan ? 'Ke ' + m.tujuan : ''); }
 
   HAL.warga = function () {
-    return kepalaHal('Data warga', kkAktif().length + ' KK · ' + jiwaTotal() + ' jiwa', '<button class="btn btn-garis" data-csv="warga">' + ik('unduh') + 'CSV</button><button class="btn btn-garis" data-mutasi-baru>' + ik('warga') + 'Catat mutasi</button><button class="btn" data-kk-baru>' + ik('tambah') + 'Tambah KK</button>') +
+    return kepalaHal('Data warga', kkAktif().length + ' KK · ' + jiwaTotal() + ' jiwa', '<button class="btn btn-garis" data-xls="warga">' + ik('unduh') + 'Excel</button><button class="btn btn-garis" data-mutasi-baru>' + ik('warga') + 'Catat mutasi</button><button class="btn" data-kk-baru>' + ik('tambah') + 'Tambah KK</button>') +
       '<div class="chip-grup" role="tablist" aria-label="Bagian data warga" style="margin-bottom:14px">' + TAB_WARGA.map(function (t) { return '<button class="chip" role="tab" data-wtab="' + t[0] + '" aria-pressed="' + (wargaTab === t[0]) + '" aria-selected="' + (wargaTab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="alat" id="alatWarga"><div class="cari">' + ik('cari') + '<label class="sr" for="cariWarga">Cari warga</label><input id="cariWarga" type="search" placeholder="Cari nama, NIK, No. KK, alamat…" value="' + e(saringWarga.q) + '"></div>' +
       '<div class="chip-grup" role="group" aria-label="Saring status">' + ['semua', 'tetap', 'kontrak'].map(function (s) { return '<button class="chip" data-status="' + s + '" aria-pressed="' + (saringWarga.status === s) + '">' + (s === 'semua' ? 'Semua' : s === 'tetap' ? 'Tetap' : 'Kontrak') + '</button>'; }).join('') + '</div></div>' +
@@ -531,7 +531,7 @@
     var b = mutasiBulan, semua = mutasiBulanan(b), r = ringkasMutasi(semua), daftar = semua.filter(function (m) { return mutasiSaring === 'semua' || m.jenis === mutasiSaring; });
     w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><div class="bulan-nav"><button class="btn btn-garis btn-ikon" data-mgeser="-1" aria-label="Bulan sebelumnya">' + ik('kiri') + '</button><b aria-live="polite">' + namaBulan(b) + '</b><button class="btn btn-garis btn-ikon" data-mgeser="1" aria-label="Bulan berikutnya"' + (b >= bulanKey() ? ' disabled' : '') + '>' + ik('kanan') + '</button></div>' +
       '<p style="margin:10px 0 0;color:var(--redup)">Lahir <b style="color:var(--teks)">' + r.lahir + '</b> · Pindah masuk <b style="color:var(--teks)">' + r.pindah_masuk + '</b> · Meninggal <b style="color:var(--teks)">' + r.meninggal + '</b> · Pindah keluar <b style="color:var(--teks)">' + r.pindah_keluar + '</b> <span>(jumlah orang)</span></p>' +
-      '<div class="baris-aksi" style="margin-top:12px"><button class="btn" data-cetak-mutasi>' + ik('cetak') + 'Laporan bulan ini</button><button class="btn btn-garis" data-csv="mutasi">' + ik('unduh') + 'CSV semua mutasi</button></div></div>' +
+      '<div class="baris-aksi" style="margin-top:12px"><button class="btn" data-cetak-mutasi>' + ik('cetak') + 'Laporan bulan ini</button><button class="btn btn-garis" data-xls="mutasi">' + ik('unduh') + 'Excel semua mutasi</button></div></div>' +
       '<div class="chip-grup" role="group" aria-label="Saring jenis mutasi" style="margin-bottom:14px">' + [['semua', 'Semua']].concat(JENIS_MUTASI).map(function (j) { return '<button class="chip" data-mjenis="' + j[0] + '" aria-pressed="' + (mutasiSaring === j[0]) + '">' + j[1] + '</button>'; }).join('') + '</div>' +
       (daftar.length ? '<div class="tabel-wadah"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Nama</th><th>Asal / tujuan</th><th>Keterangan</th><th></th></tr></thead><tbody>' + daftar.map(function (m) {
         return '<tr><td>' + e(tglPanjang(m.tgl)) + '</td><td><span class="lencana ' + kelasMutasi(m.jenis) + '">' + e(NAMA_MUTASI[m.jenis] || m.jenis) + '</span></td><td><b>' + e(m.nama) + '</b><br><small style="color:var(--redup)">KK ' + e(m.kepala) + '</small></td><td>' + e(asalTujuan(m)) + '</td><td style="white-space:normal;min-width:140px">' + e(m.ket) + '</td><td><button class="btn btn-hapus btn-kecil" data-batal-mutasi="' + m.id + '">' + (m.tingkat === 'kk' ? 'Hapus catatan' : 'Batalkan') + '</button></td></tr>';
@@ -545,7 +545,7 @@
     var daftarProgram = Object.keys(hitung).sort();
     w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><p style="margin:0;color:var(--redup)"><b style="color:var(--teks)">' + baris.length + '</b> catatan bantuan di <b style="color:var(--teks)">' + (function () { var s = {}; baris.forEach(function (r) { s[r.k.id] = 1; }); return Object.keys(s).length; })() + '</b> KK. Hanya terlihat oleh pengurus. Tambahkan lewat detail KK (tombol Bantuan).</p>' +
       (daftarProgram.length ? '<div class="baris-aksi" style="margin-top:10px">' + daftarProgram.map(function (n) { return '<span class="lencana netral">' + e(n) + ' · ' + hitung[n] + '</span>'; }).join('') + '</div>' : '') +
-      '<div class="baris-aksi" style="margin-top:12px"><button class="btn btn-garis" data-csv="bantuan">' + ik('unduh') + 'CSV bantuan</button></div></div>' +
+      '<div class="baris-aksi" style="margin-top:12px"><button class="btn btn-garis" data-xls="bantuan">' + ik('unduh') + 'Excel bantuan</button></div></div>' +
       '<div class="alat"><label class="sr" for="bProgramSaring">Saring program</label><select id="bProgramSaring"><option value="semua">Semua program</option>' + daftarProgram.map(function (n) { return '<option' + (bantuanSaring === n ? ' selected' : '') + '>' + e(n) + '</option>'; }).join('') + '</select></div>' +
       (tampil.length ? '<div class="tabel-wadah"><table><thead><tr><th>Program</th><th>Penerima</th><th>KK / alamat</th><th>Tahun</th><th>Keterangan</th></tr></thead><tbody>' + tampil.map(function (r) {
         return '<tr><td><b>' + e(namaProgram(r.x)) + '</b></td><td>' + (r.x.anggotaId ? e(namaAnggota(r.k, r.x.anggotaId)) : 'Seluruh KK') + '</td><td>' + e(r.k.kepala) + '<br><small style="color:var(--redup)">' + e(r.k.alamat) + '</small></td><td>' + e(r.x.tahun || '') + '</td><td style="white-space:normal;min-width:120px">' + e(r.x.ket) + '</td></tr>';
@@ -870,7 +870,7 @@
   }
   function gambarRekap(w) {
     var bln = bulanTagihan().slice(-6);
-    w.innerHTML = '<div class="alat"><p style="margin:0;color:var(--redup);flex:1">Rekap ' + bln.length + ' bulan terakhir. ✓ = lunas.</p><button class="btn btn-garis" data-csv="iuran">' + ik('unduh') + 'Ekspor CSV</button></div>' +
+    w.innerHTML = '<div class="alat"><p style="margin:0;color:var(--redup);flex:1">Rekap ' + bln.length + ' bulan terakhir. ✓ = lunas.</p><button class="btn btn-garis" data-xls="iuran">' + ik('unduh') + 'Ekspor Excel</button></div>' +
       '<div class="tabel-wadah"><table><thead><tr><th>Kepala keluarga</th>' + bln.map(function (b) { return '<th class="angka">' + namaBulan(b, true) + '</th>'; }).join('') + '<th class="angka">Tunggakan</th></tr></thead><tbody>' +
       kkAktif().map(function (k) { var t = tunggakan(k); return '<tr><td><b>' + e(k.kepala) + '</b><br><small style="color:var(--redup)">' + e(k.alamat) + '</small></td>' + bln.map(function (b) { var l = sudahBayar(b, k.id); return '<td class="' + (l ? 'sel-lunas' : 'sel-belum') + '"><span aria-hidden="true">' + (l ? '✓' : '–') + '</span><span class="sr">' + (l ? 'lunas' : 'belum') + '</span></td>'; }).join('') + '<td class="angka ' + (t.length ? 'keluar' : '') + '">' + (t.length ? (nominalKK(k) ? rp(t.length * nominalKK(k)) : t.length + ' bln') : '–') + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><th>Terkumpul</th>' + bln.map(function (b) { return '<th class="angka">' + (terkumpulBulan(b) ? rpPendek(terkumpulBulan(b)) : D.kk.filter(function (k) { return sudahBayar(b, k.id); }).length + ' KK') + '</th>'; }).join('') + '<th></th></tr></tfoot></table></div>';
@@ -935,7 +935,7 @@
   var kasSaring = 'semua';
   HAL.kas = function () {
     var b = bulanKey(), km = kasBulan(b);
-    return kepalaHal('Kas RT', 'Saldo per hari ini', '<button class="btn btn-garis" data-csv="kas">' + ik('unduh') + 'CSV</button><button class="btn btn-garis" data-saldo-awal>' + ik('dompet') + 'Saldo awal</button><button class="btn" data-kas-baru>' + ik('tambah') + 'Catat transaksi</button>') +
+    return kepalaHal('Kas RT', 'Saldo per hari ini', '<button class="btn btn-garis" data-xls="kas">' + ik('unduh') + 'Excel</button><button class="btn btn-garis" data-saldo-awal>' + ik('dompet') + 'Saldo awal</button><button class="btn" data-kas-baru>' + ik('tambah') + 'Catat transaksi</button>') +
       '<div class="grid grid-4 stagger" style="margin-bottom:16px"><div class="kartu stat"><div class="label"><i>' + ik('dompet') + '</i>Saldo</div><div class="nilai" data-rp data-hitung="' + saldo() + '">0</div></div>' +
       '<div class="kartu stat"><div class="label"><i>' + ik('unduh') + '</i>Masuk ' + BULAN[new Date().getMonth()] + '</div><div class="nilai masuk" data-rp data-hitung="' + km.masuk + '">0</div></div>' +
       '<div class="kartu stat"><div class="label"><i class="aksen">' + ik('unggah') + '</i>Keluar ' + BULAN[new Date().getMonth()] + '</div><div class="nilai keluar" data-rp data-hitung="' + km.keluar + '">0</div></div></div>' +
@@ -946,7 +946,7 @@
     var d = D.kas.filter(function (x) { return kasSaring === 'semua' || x.jenis === kasSaring; }).sort(function (a, b) { return b.tgl.localeCompare(a.tgl); }).slice(0, 80);
     $('#daftarKas').innerHTML = d.length ? '<div class="tabel-wadah"><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="angka">Jumlah</th><th><span class="sr">Aksi</span></th></tr></thead><tbody>' + d.map(function (x) {
       return '<tr><td>' + tglPanjang(x.tgl) + '</td><td style="white-space:normal;min-width:180px">' + e(x.ket) + (x.meja ? ' <small style="color:var(--redup)">· uang meja ' + rp(x.meja) + '</small>' : '') + '</td><td><span class="lencana ' + (x.jenis === 'masuk' ? '' : 'aksen') + '">' + e(x.kategori) + '</span></td><td class="angka ' + x.jenis + '"><b>' + (x.jenis === 'masuk' ? '+' : '−') + rp(x.jumlah) + '</b></td><td>' + (x.ref ? '<small style="color:var(--redup)">otomatis</small>' : kasAwal(x) ? '<button class="btn btn-garis btn-kecil btn-ikon" data-ubah-saldo aria-label="Ubah saldo awal">' + ik('sunting') + '</button>' : '<button class="btn btn-garis btn-kecil btn-ikon" data-ubah-kas="' + x.id + '" aria-label="Ubah transaksi ' + e(x.ket) + '">' + ik('sunting') + '</button>') + '</td></tr>';
-    }).join('') + '</tbody></table></div>' + (D.kas.length > 80 ? '<p style="color:var(--redup);font-size:13px">Menampilkan 80 transaksi terbaru. Ekspor CSV untuk melihat semua.</p>' : '') : kosong('Belum ada transaksi.', 'kas');
+    }).join('') + '</tbody></table></div>' + (D.kas.length > 80 ? '<p style="color:var(--redup);font-size:13px">Menampilkan 80 transaksi terbaru. Ekspor Excel untuk melihat semua.</p>' : '') : kosong('Belum ada transaksi.', 'kas');
   }
   HAL.kasPasca = function (arg) {
     gambarKas();
@@ -1314,7 +1314,7 @@
   // --- Pengaturan
   HAL.pengaturan = function () {
     var p = D.pengaturan, t = Object.assign({ utama: css('--tema-utama'), aksen: css('--tema-aksen'), radius: parseInt(css('--tema-radius'), 10), font: css('--tema-font').split(',')[0].replace(/"/g, '').trim(), mode: TEMA.mode, nama: TEMA.nama }, tampilan);
-    return kepalaHal('Pengaturan', 'Identitas RT, tampilan, PIN, dan data') +
+    return kepalaHal('Pengaturan', 'Identitas RT, tampilan, dan data') +
       '<div class="grid grid-2" style="align-items:start"><div class="tumpuk">' +
       '<form class="kartu" id="fIdentitas"><h2>Identitas RT</h2><div class="form-grid">' +
       bid('pRt', 'Nomor RT', '<input id="pRt" name="rt" value="' + e(p.rt) + '" maxlength="3">') + bid('pRw', 'Nomor RW', '<input id="pRw" name="rw" value="' + e(p.rw) + '" maxlength="3">') +
@@ -1339,11 +1339,10 @@
       bid('tFont', 'Huruf', '<select id="tFont" name="font">' + opsi(FONT, t.font) + '</select>') + bid('tMode', 'Mode', '<select id="tMode" name="mode"><option value="auto"' + (t.mode === 'auto' ? ' selected' : '') + '>Ikuti perangkat</option><option value="terang"' + (t.mode === 'terang' ? ' selected' : '') + '>Terang</option><option value="gelap"' + (t.mode === 'gelap' ? ' selected' : '') + '>Gelap</option></select>') + '</div>' +
       bid('tRadius', 'Sudut membulat: <output id="oRadius">' + t.radius + 'px</output>', '<input id="tRadius" name="radius" type="range" min="0" max="24" value="' + t.radius + '" style="padding:0">') +
       '<div class="baris-aksi"><button class="btn" type="submit">' + ik('cek') + 'Simpan tampilan</button><button class="btn btn-garis" type="button" id="resetTampilan">Kembalikan bawaan</button></div></form>' +
-      '<form class="kartu" id="fPin"><h2>PIN panel pengurus</h2><div class="form-grid">' + bid('pinLama', 'PIN lama', '<input id="pinLama" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">') + bid('pinBaru', 'PIN baru (4–6 angka)', '<input id="pinBaru" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">') + '</div><button class="btn" type="submit">' + ik('kunci') + 'Ganti PIN</button><p style="color:var(--redup);font-size:13px;margin:10px 0 0">PIN hanya mengunci tampilan di perangkat ini, bukan pengamanan server.</p></form>' +
-      '<section class="kartu"><h2>Data & cadangan</h2><p style="color:var(--redup);margin:0 0 12px;font-size:14px">Data tersimpan di browser perangkat ini. Rutin unduh cadangan JSON supaya aman.</p><div class="baris-aksi" style="margin-bottom:10px">' +
+      '<section class="kartu"><h2>Data & cadangan</h2><p style="color:var(--redup);margin:0 0 12px;font-size:14px">Data tersimpan di cloud dan disalin ke perangkat ini. Rutin unduh cadangan JSON supaya aman.</p><div class="baris-aksi" style="margin-bottom:10px">' +
       '<button class="btn" id="cadangan">' + ik('unduh') + 'Unduh cadangan JSON</button><label class="btn btn-garis" for="impJson" style="margin:0">' + ik('unggah') + 'Pulihkan JSON</label><input type="file" id="impJson" accept=".json,application/json" class="sr"></div>' +
-      '<div class="baris-aksi" style="margin-bottom:10px"><button class="btn btn-garis btn-kecil" data-csv="warga">CSV warga</button><button class="btn btn-garis btn-kecil" data-csv="kas">CSV kas</button><button class="btn btn-garis btn-kecil" data-csv="iuran">CSV iuran</button>' +
-      '<label class="btn btn-garis btn-kecil" for="impWarga" style="margin:0">Impor CSV warga</label><input type="file" id="impWarga" accept=".csv,text/csv" class="sr"><label class="btn btn-garis btn-kecil" for="impKas" style="margin:0">Impor CSV kas</label><input type="file" id="impKas" accept=".csv,text/csv" class="sr"></div>' +
+      '<div class="baris-aksi" style="margin-bottom:10px"><button class="btn btn-garis btn-kecil" data-xls="warga">Excel warga</button><button class="btn btn-garis btn-kecil" data-xls="kas">Excel kas</button><button class="btn btn-garis btn-kecil" data-xls="iuran">Excel iuran</button>' +
+      '<label class="btn btn-garis btn-kecil" for="impWarga" style="margin:0">Impor Excel warga</label><input type="file" id="impWarga" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr"><label class="btn btn-garis btn-kecil" for="impKas" style="margin:0">Impor Excel kas</label><input type="file" id="impKas" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr"></div>' +
       '<div class="baris-aksi"><button class="btn btn-garis btn-kecil" id="isiContoh">Muat data contoh</button><button class="btn btn-hapus btn-kecil" id="kosongkan">Kosongkan semua data</button></div></section></div></div>';
   };
   function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
@@ -1417,12 +1416,6 @@
     fT.addEventListener('submit', function (ev) { ev.preventDefault(); tampilan = bacaT(); try { localStorage.setItem(KUNCI_TAMPILAN, JSON.stringify(tampilan)); } catch (x) {} toast('Tampilan disimpan'); });
     $('#resetTampilan').addEventListener('click', function () { try { localStorage.removeItem(KUNCI_TAMPILAN); } catch (x) {} tampilan = {}; document.documentElement.removeAttribute('style'); terapkan({ mode: TEMA.mode, nama: TEMA.nama, font: 'Nunito' }); render(); toast('Tampilan kembali ke bawaan'); });
 
-    $('#fPin').addEventListener('submit', function (ev) {
-      ev.preventDefault(); var l = $('#pinLama').value, b = $('#pinBaru').value;
-      if (l !== String(D.pengaturan.pin)) { toast('PIN lama salah', 'bahaya'); $('#pinLama').focus(); return; }
-      if (!/^\d{4,6}$/.test(b)) { toast('PIN baru harus 4–6 angka', 'bahaya'); $('#pinBaru').focus(); return; }
-      D.pengaturan.pin = b; simpan(); ev.target.reset(); toast('PIN diganti');
-    });
     $('#cadangan').addEventListener('click', function () { unduh('cadangan-rt-' + hariIni() + '.json', JSON.stringify(D, null, 2), 'application/json'); toast('Cadangan diunduh'); });
     $('#impJson').addEventListener('change', function () {
       bacaBerkas(this, function (teks) {
@@ -1431,11 +1424,11 @@
         konfirmasi('Pulihkan cadangan?', 'Data sekarang (' + D.kk.length + ' KK) akan diganti dengan isi cadangan (' + d.kk.length + ' KK).', 'Pulihkan', function () { D = migrasi(d); simpan(); render(); toast('Cadangan dipulihkan'); }, true);
       });
     });
-    $('#impWarga').addEventListener('change', function () { bacaBerkas(this, imporWarga); });
-    $('#impKas').addEventListener('change', function () { bacaBerkas(this, imporKas); });
+    $('#impWarga').addEventListener('change', function () { bacaExcel(this, imporWarga); });
+    $('#impKas').addEventListener('change', function () { bacaExcel(this, imporKas); });
     $('#isiContoh').addEventListener('click', function () { konfirmasi('Muat data contoh?', 'Semua data sekarang diganti data contoh RT 05/RW 02. Unduh cadangan dulu kalau perlu.', 'Muat contoh', function () { var pin = D.pengaturan.pin; D = migrasi(window.buatDataContoh()); D.pengaturan.pin = pin; simpan(); render(); toast('Data contoh dimuat'); }); });
     $('#kosongkan').addEventListener('click', function () {
-      konfirmasi('Kosongkan semua data?', 'Data warga, iuran, kas, info, dan surat dihapus dari perangkat ini. Identitas RT & PIN tetap. Tindakan ini tidak bisa dibatalkan.', 'Kosongkan', function () {
+      konfirmasi('Kosongkan semua data?', 'Data warga, iuran, kas, info, dan surat dihapus dari perangkat ini. Identitas RT tetap. Tindakan ini tidak bisa dibatalkan.', 'Kosongkan', function () {
         D = migrasi({ pengaturan: D.pengaturan, pengurus: D.pengurus }); simpan(); render(); toast('Semua data dikosongkan');
       });
     });
@@ -1502,39 +1495,35 @@
     });
   }
 
-  /* ========== 8. CSV & berkas ========== */
-  function csvSel(v) { v = String(v == null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  function keCSV(baris) { return '﻿' + baris.map(function (r) { return r.map(csvSel).join(','); }).join('\r\n'); }
-  function bacaCSV(teks) {
-    teks = teks.replace(/^﻿/, ''); var pemisah = (teks.split('\n')[0].match(/;/g) || []).length > (teks.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
-    var hasil = [], baris = [], sel = '', kutip = false;
-    for (var i = 0; i < teks.length; i++) {
-      var c = teks[i];
-      if (kutip) { if (c === '"') { if (teks[i + 1] === '"') { sel += '"'; i++; } else kutip = false; } else sel += c; }
-      else if (c === '"') kutip = true; else if (c === pemisah) { baris.push(sel); sel = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && teks[i + 1] === '\n') i++; baris.push(sel); hasil.push(baris); baris = []; sel = ''; }
-      else sel += c;
-    }
-    if (sel || baris.length) { baris.push(sel); hasil.push(baris); }
-    return hasil.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
-  }
+  /* ========== 8. Excel & berkas ========== */
   function unduh(nama, isi, tipe) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([isi], { type: tipe })); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function bacaBerkas(input, lalu) { var f = input.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { lalu(String(r.result)); input.value = ''; }; r.readAsText(f); }
+  function bacaExcel(input, lalu) {
+    var f = input.files[0]; if (!f) return;
+    if (!/\.xlsx$/i.test(f.name)) { input.value = ''; toast('Pilih berkas Excel berformat .xlsx', 'bahaya'); return; }
+    if (!window.XlsxMini) { input.value = ''; toast('Fitur Excel belum termuat. Muat ulang halaman.', 'bahaya'); return; }
+    var r = new FileReader();
+    r.onload = function () {
+      window.XlsxMini.baca(r.result).then(function (baris) { input.value = ''; lalu(baris); }, function (e) { input.value = ''; toast((e && e.message) || 'Berkas Excel tidak bisa dibaca', 'bahaya'); });
+    };
+    r.readAsArrayBuffer(f);
+  }
   var KOLOM_WARGA = ['no_kk', 'alamat', 'status', 'wa', 'nama', 'nik', 'hubungan', 'jk', 'tempat_lahir', 'tgl_lahir', 'agama', 'status_kawin', 'pekerjaan'];
-  function eksporCSV(jenis) {
-    var b = [];
-    if (jenis === 'warga') { b.push(KOLOM_WARGA); kkAktif().forEach(function (k) { angAktif(k).forEach(function (a) { b.push([k.noKK, k.alamat, k.status, k.wa, a.nama, a.nik, a.hubungan, a.jk, a.tempatLahir, a.tglLahir, a.agama, a.kawin, a.pekerjaan]); }); }); }
+  function eksporExcel(jenis) {
+    var b = [], teks = [], nama = { warga: 'Warga', kas: 'Kas', iuran: 'Iuran', mutasi: 'Mutasi', bantuan: 'Bantuan' }[jenis] || 'Data';
+    if (!window.XlsxMini) { toast('Fitur Excel belum termuat. Muat ulang halaman.', 'bahaya'); return; }
+    if (jenis === 'warga') { teks = [0, 3, 5]; b.push(KOLOM_WARGA); kkAktif().forEach(function (k) { angAktif(k).forEach(function (a) { b.push([k.noKK, k.alamat, k.status, k.wa, a.nama, a.nik, a.hubungan, a.jk, a.tempatLahir, a.tglLahir, a.agama, a.kawin, a.pekerjaan]); }); }); }
     if (jenis === 'kas') { b.push(['tanggal', 'jenis', 'kategori', 'keterangan', 'jumlah', 'uang_meja']); D.kas.slice().sort(function (x, y) { return x.tgl.localeCompare(y.tgl); }).forEach(function (x) { b.push([x.tgl, x.jenis, x.kategori, x.ket, x.jumlah, x.meja || 0]); }); }
     if (jenis === 'iuran') { var bln = bulanTagihan(); b.push(['kepala_keluarga', 'alamat'].concat(bln).concat(['tunggakan_bulan', 'tunggakan_rp'])); kkAktif().forEach(function (k) { var t = tunggakan(k); b.push([k.kepala, k.alamat].concat(bln.map(function (x) { return D.iuran[x] && D.iuran[x][k.id] ? 'lunas ' + D.iuran[x][k.id] : ''; })).concat([t.length, nominalKK(k) ? t.length * nominalKK(k) : ''])); }); }
-    if (jenis === 'mutasi') { b.push(['tanggal', 'jenis', 'nama', 'nik', 'jk', 'kepala_keluarga', 'asal', 'tujuan', 'keterangan']); D.mutasi.slice().sort(function (x, y) { return String(x.tgl).localeCompare(String(y.tgl)); }).forEach(function (m) { b.push([m.tgl, NAMA_MUTASI[m.jenis] || m.jenis, m.nama, m.nik, m.jk, m.kepala, m.asal || '', m.tujuan || '', m.ket]); }); }
+    if (jenis === 'mutasi') { teks = [3]; b.push(['tanggal', 'jenis', 'nama', 'nik', 'jk', 'kepala_keluarga', 'asal', 'tujuan', 'keterangan']); D.mutasi.slice().sort(function (x, y) { return String(x.tgl).localeCompare(String(y.tgl)); }).forEach(function (m) { b.push([m.tgl, NAMA_MUTASI[m.jenis] || m.jenis, m.nama, m.nik, m.jk, m.kepala, m.asal || '', m.tujuan || '', m.ket]); }); }
     if (jenis === 'bantuan') { b.push(['program', 'tahun', 'penerima', 'kepala_keluarga', 'alamat', 'keterangan']); kkAktif().forEach(function (k) { (k.bansos || []).forEach(function (x) { b.push([namaProgram(x), x.tahun, x.anggotaId ? namaAnggota(k, x.anggotaId) : 'Seluruh KK', k.kepala, k.alamat, x.ket]); }); }); }
-    unduh(jenis + '-rt-' + hariIni() + '.csv', keCSV(b), 'text/csv;charset=utf-8'); toast('CSV ' + jenis + ' diunduh');
+    unduh(jenis + '-rt-' + hariIni() + '.xlsx', window.XlsxMini.tulis(nama, b, { teks: teks }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Excel ' + jenis + ' diunduh');
   }
-  document.addEventListener('click', function (ev) { var c = ev.target.closest('[data-csv]'); if (c) eksporCSV(c.dataset.csv); });
-  function imporWarga(teks) {
-    var r = bacaCSV(teks); if (r.length < 2) { toast('CSV kosong', 'bahaya'); return; }
+  document.addEventListener('click', function (ev) { var c = ev.target.closest('[data-xls]'); if (c) eksporExcel(c.dataset.xls); });
+  function imporWarga(r) {
+    if (r.length < 2) { toast('Berkas Excel kosong', 'bahaya'); return; }
     var kepala = r[0].map(function (h) { return h.trim().toLowerCase(); }), idx = function (n) { return kepala.indexOf(n); };
-    if (idx('nama') < 0) { toast('Kolom "nama" tidak ditemukan. Pakai format CSV ekspor.', 'bahaya'); return; }
+    if (idx('nama') < 0) { toast('Kolom "nama" tidak ditemukan. Pakai format Excel hasil ekspor.', 'bahaya'); return; }
     var peta = {}, baru = 0;
     r.slice(1).forEach(function (s) {
       var g = function (n) { var i = idx(n); return i < 0 ? '' : (s[i] || '').trim(); };
@@ -1553,8 +1542,8 @@
     Object.keys(peta).forEach(function (kunci) { var x = peta[kunci]; if (x._arsip) x.anggota = x.anggota.concat(x._arsip); delete x._lama; delete x._arsip; rapikanAnggota(x); });   // anggota nonaktif tidak hilang
     simpan(); render(); toast(Object.keys(peta).length + ' KK diimpor (' + baru + ' baru)');
   }
-  function imporKas(teks) {
-    var r = bacaCSV(teks), kepala = (r[0] || []).map(function (h) { return h.trim().toLowerCase(); }), n = 0;
+  function imporKas(r) {
+    var kepala = (r[0] || []).map(function (h) { return h.trim().toLowerCase(); }), n = 0;
     var i = function (k) { return kepala.indexOf(k); };
     if (i('jumlah') < 0 || i('tanggal') < 0) { toast('Butuh kolom tanggal & jumlah', 'bahaya'); return; }
     r.slice(1).forEach(function (s) {
