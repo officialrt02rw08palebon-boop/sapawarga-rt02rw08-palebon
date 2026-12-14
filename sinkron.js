@@ -563,6 +563,45 @@
   };
 
   /* ===== Mulai ===== */
+  /* ===== Pintu panel: perangkat belum terhubung -> login penuh; sudah terhubung -> kode Authenticator (ganti PIN) ===== */
+  function panelTerbuka() { try { return SS.getItem('website-rt-buka') === '1'; } catch (x) { return false; } }
+  function tujuanPanel() { return /^#\/panel\/[a-z]/i.test(location.hash) ? location.hash : '#/panel/ringkas'; }
+  function bukaKodePanel() {
+    tampilForm({
+      judul: 'Buka panel pengurus',
+      petunjuk: 'Ketik kode 6 angka dari Google Authenticator untuk membuka panel di sesi ini.',
+      kolom: kolomKode(), tombol: 'Buka panel',
+      kirim: function (n) {
+        var kode = bacaKode(n);
+        return tokenSah().then(function (t) {
+          return ambilFaktor(t).then(function (fak) {
+            var sah = fak.filter(function (x) { return x.status === 'verified'; })[0];
+            if (!sah) throw new Error('Authenticator belum terpasang di akun ini. Pilih "Keluar dari perangkat ini" di Pengaturan lalu masuk lagi.');
+            return verifikasi(t, sah.id, kode);
+          });
+        }).then(function (j) {
+          simpanSesi(j);
+          try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ }
+          var tujuan = tujuanPanel(); dlg.close(); location.hash = tujuan; location.reload();
+        }, function (e) {
+          if (e && e.sesi) { dlg.close(); bukaMasuk(); return; }                   // sesi sudah berakhir: login penuh
+          throw e;
+        });
+      }
+    });
+  }
+  function pasangPintuPanel(aksi, periksaPenanda) {
+    var perlu = function () { return !document.body.classList.contains('panel') && !(periksaPenanda && panelTerbuka()); };
+    document.addEventListener('click', function (ev) {                          // tombol "Pengurus"
+      var t = ev.target.closest && ev.target.closest('#btnPanel');
+      if (t && perlu()) { ev.preventDefault(); ev.stopImmediatePropagation(); aksi(); }
+    }, true);
+    var m = document.getElementById('modal');
+    if (m) new MutationObserver(function () {                                    // tautan langsung ke panel memunculkan papan PIN: ganti
+      if (m.open && m.querySelector('.papan-pin') && perlu()) { try { m.close(); } catch (x) { /* abaikan */ } aksi(); }
+    }).observe(m, { attributes: true, attributeFilter: ['open'], childList: true, subtree: true });
+  }
+
   function mulai() {
     if (DEMO) return;
     var isi = document.getElementById('isi');
@@ -572,16 +611,10 @@
       document.addEventListener('visibilitychange', function () { if (!document.hidden) sinkron(); });
       window.addEventListener('online', function () { sinkron(); });
       if (isi) { new MutationObserver(suntikKartu).observe(isi, { childList: true, subtree: true }); suntikKartu(); }
+      pasangPintuPanel(bukaKodePanel, true);                                   // sesi baru: minta kode Authenticator, bukan PIN
     } else {
       ambilPublik();
-      document.addEventListener('click', function (ev) {                      // tombol "Pengurus": masuk dengan kode, bukan PIN
-        var t = ev.target.closest && ev.target.closest('#btnPanel');
-        if (t && !document.body.classList.contains('panel')) { ev.preventDefault(); ev.stopImmediatePropagation(); bukaMasuk(); }
-      }, true);
-      var m = document.getElementById('modal');
-      if (m) new MutationObserver(function () {                                // tautan langsung ke panel memunculkan papan PIN: ganti dengan layar masuk
-        if (m.open && m.querySelector('.papan-pin')) { try { m.close(); } catch (x) { /* abaikan */ } bukaMasuk(); }
-      }).observe(m, { attributes: true, attributeFilter: ['open'], childList: true, subtree: true });
+      pasangPintuPanel(bukaMasuk, false);                                      // belum terhubung: login email + Authenticator
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai); else mulai();

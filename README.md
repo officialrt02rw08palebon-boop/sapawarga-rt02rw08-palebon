@@ -20,7 +20,7 @@ Penghubung antara halaman dan Supabase ada di `sinkron.js`. File `app.js` tetap 
 
 - **Pengunjung biasa** hanya menerima ringkasan publik. Tidak ada data pribadi warga (NIK, KK) di perangkat mereka.
 - **Pengurus** yang sudah login punya salinan data di perangkatnya; tiap perubahan dikirim ke Supabase dan perubahan pengurus lain digabung otomatis.
-- PIN lokal bawaan template tidak dipakai di mode ini.
+- PIN 4 angka bawaan template tidak dipakai lagi. Di perangkat yang sudah terhubung, tiap sesi baru (tab atau browser dibuka ulang) panel meminta **kode 6 angka Google Authenticator**.
 
 Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di `PANDUAN-SETUP.md`. Berkas `*.md`, `supabase/`, dan `.claude/` tidak ikut tayang di website (lihat `.assetsignore`).
 
@@ -39,7 +39,7 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v10` menjadi `v11`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v11` menjadi `v11`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan

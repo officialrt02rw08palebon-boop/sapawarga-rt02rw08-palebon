@@ -14,6 +14,7 @@ Ringkasan untuk Cursor, Copilot, Codex, dan agen lain. Panduan lengkap: `.claude
 - Perubahan sekecil mungkin. Jangan menghapus fitur yang berjalan. Jangan menjalankan ulang SQL atau mengubah RLS, bucket, atau fungsi server tanpa persetujuan pemilik.
 - Setiap berkas situs berubah, naikkan `CACHE` di `sw.js`, jika tidak HP pengurus tetap memakai berkas lama.
 - API Auth Supabase dipanggil langsung lewat REST (tanpa SDK). `totp.qr_code` dari API berupa teks SVG mentah (SDK-lah yang menambah awalan `data:`); `srcQR()` di `sinkron.js` menangani keduanya. Uji dengan format API mentah, bukan hanya format SDK.
+- Pintu panel: perangkat belum terhubung -> login email + sandi + Authenticator (`bukaMasuk`); sudah terhubung -> kode Authenticator tiap sesi baru (`bukaKodePanel`). PIN bawaan template tidak boleh dihidupkan kembali.
 - Jangan menaruh kunci rahasia (`service_role`, secret key) di repo. Kunci di `sinkron.js` hanya kunci publik.
 - Berkas `*.md`, `supabase/`, `.claude/` sengaja tidak tayang (`.assetsignore`). Nama di `wrangler.jsonc` harus sama dengan nama proyek di Cloudflare.
 
