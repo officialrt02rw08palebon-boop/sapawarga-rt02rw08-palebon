@@ -17,6 +17,8 @@ Ringkasan untuk Cursor, Copilot, Codex, dan agen lain. Panduan lengkap: `.claude
 - Pintu panel: perangkat belum terhubung -> login email + sandi + Authenticator (`bukaMasuk`); sudah terhubung -> kode Authenticator tiap sesi baru (`bukaKodePanel`). PIN bawaan template tidak boleh dihidupkan kembali.
 - Ekspor/impor memakai Excel (.xlsx) lewat `xlsx.js` buatan sendiri (tanpa pustaka luar; terdaftar di `sw.js`). Jangan kembali ke CSV dan jangan menambah pustaka pihak ketiga. NIK, No. KK, dan WA dipaksa berformat teks agar angka panjang tidak rusak.
 - PIN panel di Pengaturan sudah dihapus: akses panel hanya lewat akun + Authenticator.
+- LINGKUNGAN: Production (`main`, Worker `sapa-warga-palebon`, Supabase `sapawarga`) dan Staging (`develop`, Worker `sapa-warga-staging`, Supabase `sapawarga-staging`) terpisah penuh. Alur: Development, Staging, persetujuan pemilik, Production. Jangan push ke `main`, jangan menjalankan SQL atau mengubah konfigurasi Production tanpa persetujuan eksplisit. Setiap perubahan database = berkas baru di `supabase/migrations/`, diuji di Staging dulu.
+- `konfigurasi.js` memilih database menurut alamat website (gagal-aman ke Staging) dan harus SAMA di semua branch. Alamat/ref proyek tidak boleh tertanam di berkas lain; `skrip/periksa-lingkungan.js` menjaganya. Jangan masukkan email, kata sandi, atau data warga ke repo publik ini.
 - Jangan menaruh kunci rahasia (`service_role`, secret key) di repo. Kunci di `sinkron.js` hanya kunci publik.
 - Berkas `*.md`, `supabase/`, `.claude/` sengaja tidak tayang (`.assetsignore`). Nama di `wrangler.jsonc` harus sama dengan nama proyek di Cloudflare.
 

@@ -616,3 +616,6 @@ fieldset.rentan legend { padding: 0 6px; font-family: var(--mono); font-size: 11
 .adm-tambah form { margin-top: 12px; }
 .sinkron-qr .btn { text-decoration: none; }
 .sinkron-qr .sinkron-galat { max-width: 36ch; }
+
+/* ===== Spanduk lingkungan Staging (sinkron.js) ===== */
+.tanda-staging { position: sticky; top: 0; z-index: 9999; padding: 6px 12px; text-align: center; font-size: 13px; font-weight: 700; background: #b45309; color: #fff; }

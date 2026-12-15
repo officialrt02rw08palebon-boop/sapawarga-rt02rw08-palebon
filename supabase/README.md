@@ -1,0 +1,30 @@
+# Database SAPA WARGA (Supabase)
+
+Dua proyek terpisah. **Jangan pernah mencampur.**
+
+| Lingkungan | Proyek | Dipakai oleh |
+|---|---|---|
+| Production | `sapawarga` | `sapa-warga-palebon` (branch `main`) |
+| Staging | `sapawarga-staging` | `sapa-warga-staging` (branch `develop`) |
+
+## Aturan
+1. Setiap perubahan database dibuat sebagai **berkas baru** di `migrations/` (nama: `TAHUNBULANTANGGALJAM_deskripsi.sql`), tidak pernah mengubah berkas lama.
+2. Jalankan di **Staging** dulu dan uji. Production hanya setelah persetujuan pemilik, dan didahului backup (ekspor JSON/Excel dari Pengaturan).
+3. Hindari perintah yang menghapus atau mengosongkan data (`drop`, `truncate`, `delete` tanpa `where`). Gunakan pola expand-and-contract: tambah dulu, pindahkan, baru (setelah terbukti) rapikan.
+4. Berkas migrasi ini ada di repo publik: **jangan menulis email, kata sandi, kunci rahasia, atau data warga di dalamnya.**
+
+## Urutan migrasi
+1. `20261213150048_skema_sapa_warga.sql`: tabel `rt_peran`, `rt_data`, `rt_publik`, RLS, bucket `galeri`.
+2. `20261214000000_cabut_akses_rls_auto_enable.sql`: merapikan akses fungsi bawaan (aman di semua lingkungan).
+
+## Akun super admin pertama (per lingkungan)
+1. Dasbor Supabase proyek yang bersangkutan, **Authentication, Users, Add user** (centang Auto Confirm).
+2. Jalankan di SQL (ganti emailnya, jangan simpan di repo):
+```sql
+insert into public.rt_peran (user_id, email, nama, peran)
+select id, email, 'Super Admin', 'super_admin' from auth.users where email = 'EMAIL_ANDA'
+on conflict (user_id) do update set peran = 'super_admin', aktif = true;
+```
+
+## Fungsi server
+`functions/kelola-pengurus`: dipasang di kedua proyek dengan isi yang sama (hash identik). Memakai kunci service role milik Supabase di server, tidak pernah ada di repo.

@@ -10,12 +10,11 @@
    - Keamanan data ada di database (Row Level Security), bukan di berkas ini. Kunci di bawah adalah kunci PUBLIK. */
 (function () {
   'use strict';
+  if (!window.RT_KONFIG || !window.RT_KONFIG.url) { if (window.console) console.error('konfigurasi.js tidak termuat: sinkronisasi cloud dimatikan.'); return; }
 
-  var CFG = {
-    url: 'https://wqwzctkmourfnwiofggm.supabase.co',
-    kunci: 'sb_publishable_zpnYx8u8sVHDQVVpbYZRHA_XqpgQU6F',     // kunci publik (aman ditaruh di website)
-    fungsi: '/functions/v1/kelola-pengurus'                      // fungsi server khusus super admin
-  };
+  var KONFIG = window.RT_KONFIG;
+  var CFG = { url: KONFIG.url, kunci: KONFIG.kunci, fungsi: '/functions/v1/kelola-pengurus' };   // dipilih oleh konfigurasi.js (gagal-aman ke Staging)
+
 
   /* ===== Penggabungan 3 arah (fungsi murni, diuji terpisah) ===== */
   function kanon(v) {
@@ -602,7 +601,14 @@
     }).observe(m, { attributes: true, attributeFilter: ['open'], childList: true, subtree: true });
   }
 
+  function tandaiLingkungan() {                                  // di Staging selalu tampil spanduk agar tidak tertukar dengan Production
+    if (KONFIG.lingkungan !== 'staging' || document.getElementById('tandaStaging')) return;
+    var d = document.createElement('div'); d.id = 'tandaStaging'; d.className = 'tanda-staging'; d.setAttribute('role', 'note');
+    d.textContent = 'LINGKUNGAN UJI (STAGING). Data di sini hanya untuk percobaan, bukan data RT yang asli.';
+    document.body.insertBefore(d, document.body.firstChild); document.title = '[STAGING] ' + document.title;
+  }
   function mulai() {
+    tandaiLingkungan();
     if (DEMO) return;
     var isi = document.getElementById('isi');
     if (terhubung()) {

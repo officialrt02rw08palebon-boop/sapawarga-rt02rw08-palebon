@@ -12,7 +12,10 @@ Kunci di `sinkron.js` adalah kunci PUBLIK (aman). Jangan pernah menaruh kunci `s
    (Tanpa langkah ini pun orang asing tidak bisa membaca data karena tidak punya peran, tetapi tetap matikan.)
 
 ## B. Sisi website
-1. Unggah semua berkas proyek ini ke repo GitHub (timpa yang lama). Cloudflare akan deploy otomatis.
+1. Unggah semua berkas proyek ini ke repo GitHub (timpa yang lama), termasuk `wrangler.jsonc` dan `.assetsignore`.
+   Hubungkan repo ke Cloudflare: Workers & Pages → Create application → From Git repository → GitHub → pilih repo.
+   Nama proyek harus sama dengan `name` di `wrangler.jsonc` (`sapa-warga-palebon`). Build command: kosong. Deploy command: `npx wrangler deploy`.
+   Setiap `git push` ke `main` lalu deploy otomatis. (Worker yang dibuat lewat "Upload your static files" TIDAK terhubung ke GitHub.)
 2. Buka website, klik **Pengurus**, masuk dengan email + kata sandi. Pertama kali Anda diminta memindai kode QR
    dengan Google Authenticator, lalu mengetik kode 6 angka. Daftarkan Authenticator di 2 HP bila perlu (cadangan).
 3. Di **Pengaturan**: ubah identitas RT, lalu **Kosongkan data contoh** sebelum mengisi data warga asli.

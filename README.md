@@ -36,10 +36,14 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 - **Ekspor dan impor Excel (.xlsx):** data warga, kas, dan iuran dapat diekspor; warga dan kas dapat diimpor kembali. Cadangan lengkap tetap berupa JSON.
 - **Tampilan:** mode terang atau gelap, warna dan huruf bisa diatur. Bisa dipasang di HP (PWA).
 
+## Lingkungan: Production dan Staging
+
+Ada dua lingkungan yang terpisah penuh: **Production** (branch `main`, data RT asli) dan **Staging** (branch `develop`, data uji). Alur wajib: Development, Staging, persetujuan pemilik, Production. Pemilihan database dilakukan `konfigurasi.js` (alamat tak dikenal selalu Staging) dan dijaga pemeriksa otomatis. Panduan lengkap: `PANDUAN-LINGKUNGAN.md`; database: `supabase/README.md`.
+
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v12` menjadi `v13`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v13` menjadi `v14`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan
@@ -60,6 +64,11 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 ├── app.js                logika aplikasi (router, warga, iuran, kas, surat)
 ├── sinkron.js            login Authenticator, sinkronisasi Supabase, galeri, kelola pengurus
 ├── xlsx.js               pembaca dan penulis berkas Excel (.xlsx), tanpa pustaka luar
+├── konfigurasi.js        memilih database (Production atau Staging) menurut alamat website
+├── wrangler.staging.jsonc  konfigurasi deploy Worker Staging
+├── skrip/                pemeriksa keselamatan lingkungan (dijalankan GitHub Actions)
+├── .github/workflows/    pemeriksaan otomatis untuk Pull Request
+├── PANDUAN-LINGKUNGAN.md panduan Production/Staging/Development
 ├── sw.js                 service worker (offline); naikkan CACHE tiap perubahan
 ├── manifest.webmanifest  info PWA
 ├── wrangler.jsonc        konfigurasi deploy Cloudflare
