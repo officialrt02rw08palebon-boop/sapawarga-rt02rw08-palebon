@@ -103,3 +103,4 @@ Lisensi Nonkomersial Maliki Studio (lihat `LICENSE`): gratis dipakai untuk organ
 ---
 
 **Kredit:** Template oleh Maliki Saputra (@malikisaputra) — [https://malikisaputra.biz.id](https://malikisaputra.biz.id). Kredit di footer dan kepala berkas wajib dipertahankan (lihat LICENSE).
+<!-- uji staging -->
