@@ -1,0 +1,16 @@
+# Pemeriksaan otomatis untuk setiap Pull Request dan push ke develop/main.
+# Gagal berarti perubahan tidak boleh digabung ke main sebelum diperbaiki.
+name: Periksa lingkungan
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node skrip/periksa-lingkungan.js
