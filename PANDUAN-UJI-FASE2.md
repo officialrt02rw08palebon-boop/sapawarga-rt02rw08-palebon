@@ -6,6 +6,9 @@ Jangan memasukkan data warga asli. Database Staging sudah memakai migrasi Fase 2
 ## Persiapan
 Unggah isi paket Fase 2 ke branch **develop** (bukan main), tunggu build Staging **Success**, lalu buka alamat di atas di **tab penyamaran**.
 
+## Uji 0: halaman Ringkas tidak kosong
+Setelah masuk, menu **Ringkas** harus menampilkan kartu sapaan, 4 kartu angka (kepala keluarga, jiwa, persentase iuran, saldo kas), grafik kas 6 bulan, "Perlu diingatkan", "Agenda terdekat", dan "Aksi cepat". Bila areanya kosong, kirim tangkapan layar.
+
 ## Uji 1: ganti akun dan penanda
 1. Masuk sebagai akun uji (email, kata sandi, kode Authenticator).
 2. Di header harus tampil penanda **"Super Admin · nama"** di sebelah tombol Keluar. Ketuk penanda: muncul nama, email, jabatan, dan tombol **Ganti akun**.

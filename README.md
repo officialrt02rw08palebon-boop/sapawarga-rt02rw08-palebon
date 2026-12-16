@@ -49,7 +49,7 @@ Ada dua lingkungan yang terpisah penuh: **Production** (branch `main`, data RT a
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v14` menjadi `v15`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v15` menjadi `v16`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan

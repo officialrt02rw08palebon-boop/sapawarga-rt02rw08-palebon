@@ -35,5 +35,12 @@ berkas.filter((p) => p.endsWith('.js')).forEach((p) => { let ok = true, rinci = 
 const stg = fs.readFileSync(path.join(akar, 'wrangler.staging.jsonc'), 'utf8'), prd = fs.readFileSync(path.join(akar, 'wrangler.jsonc'), 'utf8');
 catat('nama Worker Staging dan Production berbeda', /"name":\s*"sapa-warga-staging"/.test(stg) && /"name":\s*"sapa-warga-palebon"/.test(prd));
 
+// 5. Setiap menu panel wajib punya halaman (mencegah layar kosong seperti kasus HAL.ringkas yang hilang)
+const app = fs.readFileSync(path.join(akar, 'app.js'), 'utf8');
+const menu = (app.match(/var MENU = \[([\s\S]*?)\];/) || [, ''])[1];
+const idMenu = [...menu.matchAll(/id:\s*'(\w+)'/g)].map((m) => m[1]);
+catat('daftar menu panel terbaca (' + idMenu.join(', ') + ')', idMenu.length >= 5);
+idMenu.forEach((id) => catat('menu "' + id + '" punya halaman HAL.' + id, new RegExp('HAL\\.' + id + '\\s*=\\s*function').test(app)));
+
 console.log(gagal.length ? '\n' + gagal.length + ' pemeriksaan GAGAL. Jangan digabung ke main.' : '\nSemua pemeriksaan lulus.');
 process.exit(gagal.length ? 1 : 0);
