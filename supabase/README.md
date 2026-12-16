@@ -16,6 +16,10 @@ Dua proyek terpisah. **Jangan pernah mencampur.**
 ## Urutan migrasi
 1. `20261213150048_skema_sapa_warga.sql`: tabel `rt_peran`, `rt_data`, `rt_publik`, RLS, bucket `galeri`.
 2. `20261214000000_cabut_akses_rls_auto_enable.sql`: merapikan akses fungsi bawaan (aman di semua lingkungan).
+3. `20261215100000_peran_jabatan.sql`: menambah jabatan `ketua`, `sekretaris`, `bendahara` (peran `pengurus` lama tetap sah).
+4. `20261215100100_audit_log.sql`: tabel `rt_audit` (hanya-tambah), pencatat otomatis perubahan data, dan `catat_aktivitas`.
+
+**Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 dan 4 (Fase 2) **baru di Staging**; Production menunggu persetujuan pemilik.
 
 ## Akun super admin pertama (per lingkungan)
 1. Dasbor Supabase proyek yang bersangkutan, **Authentication, Users, Add user** (centang Auto Confirm).

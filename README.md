@@ -36,6 +36,12 @@ Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di
 - **Ekspor dan impor Excel (.xlsx):** data warga, kas, dan iuran dapat diekspor; warga dan kas dapat diimpor kembali. Cadangan lengkap tetap berupa JSON.
 - **Tampilan:** mode terang atau gelap, warna dan huruf bisa diatur. Bisa dipasang di HP (PWA).
 
+## Akun, jabatan, dan riwayat aktivitas
+
+Setiap orang punya akun sendiri (email, kata sandi, Google Authenticator sendiri). Jabatan: **Super Admin, Ketua RT, Sekretaris, Bendahara**. Super Admin bukan otomatis Ketua RT. Di header panel tampil penanda "jabatan · nama"; **Ganti akun** tersedia di penanda itu dan di layar kode Authenticator, dan menghapus data serta sesi di HP. Riwayat aktivitas (siapa, kapan, bagian mana yang berubah; tanpa isi data pribadi) hanya bisa dilihat Super Admin dan Ketua RT, dicatat oleh server, dan tidak dapat diubah atau dihapus.
+
+> Catatan jujur: saat ini semua jabatan yang lolos Authenticator masih memiliki akses data yang sama. Pembatasan per modul (mis. Sekretaris tidak boleh mengubah kas) menyusul di Fase 3 dan 4, bersama pemindahan data ke tabel per modul.
+
 ## Lingkungan: Production dan Staging
 
 Ada dua lingkungan yang terpisah penuh: **Production** (branch `main`, data RT asli) dan **Staging** (branch `develop`, data uji). Alur wajib: Development, Staging, persetujuan pemilik, Production. Pemilihan database dilakukan `konfigurasi.js` (alamat tak dikenal selalu Staging) dan dijaga pemeriksa otomatis. Panduan lengkap: `PANDUAN-LINGKUNGAN.md`; database: `supabase/README.md`.
@@ -43,7 +49,7 @@ Ada dua lingkungan yang terpisah penuh: **Production** (branch `main`, data RT a
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v13` menjadi `v14`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v14` menjadi `v15`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan
@@ -103,4 +109,3 @@ Lisensi Nonkomersial Maliki Studio (lihat `LICENSE`): gratis dipakai untuk organ
 ---
 
 **Kredit:** Template oleh Maliki Saputra (@malikisaputra) — [https://malikisaputra.biz.id](https://malikisaputra.biz.id). Kredit di footer dan kepala berkas wajib dipertahankan (lihat LICENSE).
-<!-- uji staging -->

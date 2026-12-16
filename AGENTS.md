@@ -19,6 +19,7 @@ Ringkasan untuk Cursor, Copilot, Codex, dan agen lain. Panduan lengkap: `.claude
 - PIN panel di Pengaturan sudah dihapus: akses panel hanya lewat akun + Authenticator.
 - LINGKUNGAN: Production (`main`, Worker `sapa-warga-palebon`, Supabase `sapawarga`) dan Staging (`develop`, Worker `sapa-warga-staging`, Supabase `sapawarga-staging`) terpisah penuh. Alur: Development, Staging, persetujuan pemilik, Production. Jangan push ke `main`, jangan menjalankan SQL atau mengubah konfigurasi Production tanpa persetujuan eksplisit. Setiap perubahan database = berkas baru di `supabase/migrations/`, diuji di Staging dulu.
 - `konfigurasi.js` memilih database menurut alamat website (gagal-aman ke Staging) dan harus SAMA di semua branch. Alamat/ref proyek tidak boleh tertanam di berkas lain; `skrip/periksa-lingkungan.js` menjaganya. Jangan masukkan email, kata sandi, atau data warga ke repo publik ini.
+- AKUN/JABATAN: `super_admin`, `ketua`, `sekretaris`, `bendahara` (+ `pengurus` lama). Audit log `rt_audit` hanya-tambah, diisi server (trigger `rt_data_audit`, fungsi `catat_aktivitas`, Edge Function). Jangan menyimpan isi data pribadi di audit. Belum ada pembatasan akses per modul: jangan mengklaimnya sebelum Fase 3/4.
 - Jangan menaruh kunci rahasia (`service_role`, secret key) di repo. Kunci di `sinkron.js` hanya kunci publik.
 - Berkas `*.md`, `supabase/`, `.claude/` sengaja tidak tayang (`.assetsignore`). Nama di `wrangler.jsonc` harus sama dengan nama proyek di Cloudflare.
 

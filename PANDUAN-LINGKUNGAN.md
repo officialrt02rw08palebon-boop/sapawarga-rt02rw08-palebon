@@ -41,6 +41,9 @@ Dasbor proyek `sapawarga-staging`:
 5. Cloudflare men-deploy Production. Cek situs utama. Bila bermasalah, kembalikan ke deployment sebelumnya (Cloudflare, Deployments, Rollback).
 6. Selalu **naikkan `CACHE` di `sw.js`** untuk setiap rilis.
 
+## Uji manual Fase 2
+Lihat `PANDUAN-UJI-FASE2.md`.
+
 ## E. Backup
 - Sebelum rilis berisiko: **Pengaturan, Unduh cadangan JSON** (dan Excel). Simpan di tempat **privat** (Google Drive pribadi), **jangan ke GitHub** (repo ini publik). Cadangan memuat seluruh data RT.
 - Pemulihan diuji dengan mengimpor cadangan ke **Staging**, bukan ke Production.

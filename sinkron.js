@@ -150,7 +150,7 @@
     tulis(K_SESI, JSON.stringify({
       access_token: j.access_token, refresh_token: j.refresh_token,
       expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)),
-      user_id: u.id || lama.user_id, email: u.email || lama.email, peran: info.peran || lama.peran
+      user_id: u.id || lama.user_id, email: u.email || lama.email, peran: info.peran || lama.peran, nama: info.nama || lama.nama
     }));
   }
   var sedangRefresh = null;
@@ -289,6 +289,15 @@
   /* ===== Antarmuka: dialog masuk, bilah info, kartu status ===== */
   var dlg = null, bar = null;
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var LABEL_PERAN = { super_admin: 'Super Admin', ketua: 'Ketua RT', sekretaris: 'Sekretaris', bendahara: 'Bendahara', pengurus: 'Pengurus' };
+  function labelPeran(p) { return LABEL_PERAN[p] || 'Pengurus'; }
+  function catatAktivitas(aksi, token) {                         // jejak sesi di server (masuk, buka panel, keluar); kegagalan tidak boleh mengganggu
+    return api('/rest/v1/rpc/catat_aktivitas', { method: 'POST', body: JSON.stringify({ p_aksi: aksi }) }, token).then(function () { return null; }, function () { return null; });
+  }
+  function ambilProfil(j) {                                      // nama tampilan dari baris milik sendiri di rt_peran
+    var id = j && j.user && j.user.id; if (!id) return Promise.resolve('');
+    return api('/rest/v1/rt_peran?select=nama&user_id=eq.' + encodeURIComponent(id), {}, j.access_token).then(function (r) { return r.ok ? r.json() : []; }).then(function (a) { return (a && a[0] && a[0].nama) || ''; }).catch(function () { return ''; });
+  }
   function bangunUI() {
     if (dlg) return;
     dlg = document.createElement('dialog'); dlg.className = 'sinkron-dialog'; dlg.setAttribute('aria-labelledby', 'sinkronJudul');
@@ -307,7 +316,8 @@
         return '<label for="' + k.id + '">' + esc(k.label) + '</label><input id="' + k.id + '" type="' + (k.type || 'text') + '"' + (k.auto ? ' autocomplete="' + k.auto + '"' : '') + (k.mode ? ' inputmode="' + k.mode + '"' : '') + (k.max ? ' maxlength="' + k.max + '"' : '') + ' autocapitalize="off" spellcheck="false">';
       }).join('') +
       '<p class="sinkron-galat" id="sinkronGalat" role="alert" hidden></p>' +
-      '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="sinkronBatal">' + esc(o.batal || 'Batal') + '</button><button type="submit" class="btn" id="sinkronKirim">' + esc(o.tombol || 'Lanjut') + '</button></div>';
+      '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="sinkronBatal">' + esc(o.batal || 'Batal') + '</button>' + (o.tanpaKirim ? '' : '<button type="submit" class="btn" id="sinkronKirim">' + esc(o.tombol || 'Lanjut') + '</button>') + '</div>' +
+      (o.aksiLain ? '<div class="baris-aksi sinkron-lain"><button type="button" class="btn btn-garis btn-kecil" id="sinkronLain">' + esc(o.aksiLain.teks) + '</button></div>' : '');
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var nilai = {}; (o.kolom || []).forEach(function (k) { nilai[k.id] = f.querySelector('#' + k.id).value; });
@@ -318,6 +328,7 @@
       });
     };
     f.querySelector('#sinkronBatal').onclick = function () { dlg.close(); };
+    var lain = f.querySelector('#sinkronLain'); if (lain) lain.onclick = function () { dlg.close(); o.aksiLain.fn(); };
     if (!dlg.open) dlg.showModal();
     var pertama = f.querySelector('input'); if (pertama) setTimeout(function () { pertama.focus(); }, 50);
     return f;
@@ -393,7 +404,7 @@
   function hubungkan(j, peran) {
     var sudahTerhubung = !!json(baca(K_DASAR));
     simpanSesi(j, { peran: peran });
-    var awal = sudahTerhubung ? Promise.resolve() : ambilCloud(j.access_token).then(function (jauh) {
+    var awal0 = sudahTerhubung ? Promise.resolve() : ambilCloud(j.access_token).then(function (jauh) {
       var lokalRaw = baca(KUNCI);
       if (jauh) {
         var raw = JSON.stringify(jauh.data);
@@ -401,6 +412,7 @@
         tulis(KUNCI, raw); catatDasar(jauh.versi, raw);
       } else if (lokalRaw) { return buatCloud(j.access_token, lokalRaw, 0); }                                         // data lama perangkat ini menjadi data awal cloud
     });
+    var awal = awal0.then(function () { return ambilProfil(j); }).then(function (nama) { if (nama) simpanSesi(j, { peran: peran, nama: nama }); return catatAktivitas('masuk', j.access_token); });
     return awal.then(function () {
       try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ }
       location.hash = '#/panel/ringkas'; location.reload();
@@ -411,7 +423,7 @@
     sinkron().then(function () {
       var s = sesi();
       var selesai = function () { [K_SESI, K_DASAR, K_TERKIRIM, K_CADANGAN, KUNCI].forEach(hapus); try { SS.removeItem('website-rt-buka'); } catch (x) { /* abaikan */ } location.hash = '#/'; location.reload(); };
-      if (s && s.access_token) api('/auth/v1/logout', { method: 'POST' }, s.access_token).then(selesai, selesai); else selesai();
+      if (s && s.access_token) catatAktivitas('keluar', s.access_token).then(function () { return api('/auth/v1/logout', { method: 'POST' }, s.access_token); }).then(selesai, selesai); else selesai();
     });
   }
   function teksStatus() {
@@ -423,21 +435,42 @@
     return 'Terhubung ke cloud.' + w;
   }
   function tampilStatus() { var e = document.getElementById('cloudStatus'); if (e) e.textContent = teksStatus(); }
+  function dialogAkun() {
+    var s = sesi() || {};
+    tampilForm({
+      judul: 'Akun yang sedang dipakai',
+      petunjuk: (s.nama ? s.nama + ' · ' : '') + (s.email || '') + ' · ' + labelPeran(s.peran) + '. Ganti akun bila HP ini akan dipakai pengurus lain: data di HP dihapus dan sesi diakhiri.',
+      tanpaKirim: true, batal: 'Tutup',
+      aksiLain: { teks: 'Ganti akun (keluar dari perangkat ini)', fn: function () { putuskan(); } }
+    });
+  }
+  function pasangLencana() {                                      // penanda "masuk sebagai" di header, tampil hanya saat panel terbuka
+    var aksi = document.querySelector('.atas-aksi'), btn = document.getElementById('btnPanel');
+    if (!aksi || !btn || document.getElementById('lencanaAkun')) return;
+    var s = sesi() || {}, l = document.createElement('button');
+    l.type = 'button'; l.id = 'lencanaAkun'; l.className = 'btn btn-garis btn-kecil lencana-akun';
+    l.textContent = labelPeran(s.peran) + (s.nama ? ' · ' + String(s.nama).split(' ')[0] : '');
+    l.setAttribute('aria-label', 'Akun yang sedang dipakai: ' + (s.nama || s.email || '') + ', ' + labelPeran(s.peran) + '. Buka pilihan akun.');
+    l.addEventListener('click', dialogAkun); aksi.insertBefore(l, btn);
+  }
   function suntikKartu() {
     if (!terhubung() || document.getElementById('kartuCloud')) return;
     var anchor = document.getElementById('kartuLogo'); if (!anchor) return;
     var s = sesi() || {}, admin = s.peran === 'super_admin';
     anchor.insertAdjacentHTML('beforebegin', '<section class="kartu" id="kartuCloud"><h2>Akun &amp; sinkronisasi cloud</h2>' +
-      '<p class="petunjuk-logo">Masuk sebagai <b id="cloudAkun"></b> · ' + (admin ? 'Super admin' : 'Pengurus') + '</p>' +
+      '<p class="petunjuk-logo">Masuk sebagai <b id="cloudAkun"></b> · ' + labelPeran(s.peran) + (s.nama ? ' · <span id="cloudNama"></span>' : '') + '</p>' +
       '<p class="petunjuk-logo" id="cloudStatus" aria-live="polite"></p><div class="baris-aksi">' +
       '<button class="btn" type="button" id="cloudSinkron">Sinkronkan sekarang</button>' +
       '<button class="btn btn-garis" type="button" id="cloudSandi">Ganti kata sandi</button>' +
       (admin ? '<button class="btn btn-garis" type="button" id="cloudKelola">Kelola pengurus</button>' : '') +
+      (admin || s.peran === 'ketua' ? '<button class="btn btn-garis" type="button" id="cloudRiwayat">Riwayat aktivitas</button>' : '') +
       '<button class="btn btn-hapus btn-kecil" type="button" id="cloudPutus">Keluar dari perangkat ini</button></div></section>');
     document.getElementById('cloudAkun').textContent = s.email || '';
     document.getElementById('cloudSinkron').addEventListener('click', function () { sinkron(); });
     document.getElementById('cloudSandi').addEventListener('click', formSandi);
+    if (s.nama) document.getElementById('cloudNama').textContent = s.nama;
     if (admin) document.getElementById('cloudKelola').addEventListener('click', bukaKelola);
+    var riw = document.getElementById('cloudRiwayat'); if (riw) riw.addEventListener('click', bukaRiwayat);
     document.getElementById('cloudPutus').addEventListener('click', putuskan);
     tampilStatus();
   }
@@ -465,6 +498,42 @@
     });
   }
 
+  /* ===== Riwayat aktivitas (hanya Super Admin dan Ketua RT; dibaca langsung dari database dengan aturan akses server) ===== */
+  var BAGIAN = { kk: 'Data warga/KK', kas: 'Kas', iuran: 'Iuran', surat: 'Surat', nomorSurat: 'Nomor surat', info: 'Pengumuman/agenda', galeri: 'Galeri', mutasi: 'Mutasi', pengurus: 'Kontak pengurus', pengaturan: 'Pengaturan', arisan: 'Arisan', tuanRumah: 'Tuan rumah arisan', versi: 'Versi' };
+  function ketAudit(a) {
+    var d = a.detail || {}, aks = a.aksi, hasil = a.hasil === 'gagal' ? ' (GAGAL)' : '';
+    if (aks === 'ubah') return 'Mengubah ' + Object.keys(d.bagian || {}).map(function (k) { var b = d.bagian[k] || {}; return (BAGIAN[k] || k) + (b.sebelum != null || b.sesudah != null ? ' (' + (b.sebelum == null ? '?' : b.sebelum) + ' → ' + (b.sesudah == null ? '?' : b.sesudah) + ')' : ''); }).join(', ');
+    if (aks === 'buat') return 'Data awal dibuat';
+    if (aks === 'masuk') return 'Masuk dengan Authenticator';
+    if (aks === 'buka_panel') return 'Membuka panel';
+    if (aks === 'keluar') return 'Keluar dari perangkat';
+    if (aks === 'buat_akun') return 'Membuat akun ' + a.objek + (d.jabatan ? ' (' + labelPeran(d.jabatan) + ')' : '') + hasil;
+    if (aks === 'ubah_status_akun') return (d.aktif ? 'Mengaktifkan akun ' : 'Menonaktifkan akun ') + a.objek + hasil;
+    if (aks === 'ubah_peran') return 'Mengubah jabatan ' + a.objek + (d.jabatan_baru ? ' menjadi ' + labelPeran(d.jabatan_baru) : '') + hasil;
+    if (aks === 'reset_sandi') return 'Mereset kata sandi ' + a.objek + hasil;
+    if (aks === 'reset_authenticator') return 'Mereset Authenticator ' + a.objek + hasil;
+    if (aks === 'hapus_akun') return 'Menghapus akun ' + a.objek + hasil;
+    return aks + ' ' + a.objek + hasil;
+  }
+  var dlgRiw = null;
+  function bukaRiwayat() {
+    if (!dlgRiw) { dlgRiw = document.createElement('dialog'); dlgRiw.className = 'sinkron-dialog sinkron-lebar'; dlgRiw.setAttribute('aria-labelledby', 'riwJudul'); document.body.appendChild(dlgRiw); }
+    dlgRiw.innerHTML = '<h2 id="riwJudul">Riwayat aktivitas</h2><p id="riwPesan" class="petunjuk-logo" role="status">Memuat…</p><div id="riwDaftar"></div><div class="baris-aksi"><button type="button" class="btn" id="riwTutup">Tutup</button></div>';
+    dlgRiw.querySelector('#riwTutup').addEventListener('click', function () { dlgRiw.close(); });
+    var pesan = dlgRiw.querySelector('#riwPesan'), daftar = dlgRiw.querySelector('#riwDaftar');
+    tokenSah().then(function (t) { return api('/rest/v1/rt_audit?select=waktu,email,peran,aksi,objek,detail,hasil&order=waktu.desc&limit=100', {}, t); }).then(periksa).then(function (r) { return r.json(); }).then(function (baris) {
+      pesan.textContent = baris.length ? baris.length + ' catatan terbaru. Isi data warga tidak pernah disimpan di sini; hanya siapa, kapan, dan bagian mana yang berubah.' : 'Belum ada catatan.';
+      baris.forEach(function (a) {
+        var b = document.createElement('div'); b.className = 'adm-baris';
+        var i = document.createElement('div'); i.className = 'adm-info';
+        var k = document.createElement('b'); k.textContent = ketAudit(a); i.appendChild(k);
+        var m = document.createElement('small'); m.textContent = new Date(a.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + (a.email || '-') + ' · ' + labelPeran(a.peran); i.appendChild(m);
+        b.appendChild(i); daftar.appendChild(b);
+      });
+    }).catch(function () { pesan.textContent = 'Riwayat tidak bisa dimuat. Anda mungkin tidak berhak, atau koneksi bermasalah.'; });
+    dlgRiw.showModal();
+  }
+
   /* ===== Kelola pengurus (khusus super admin; dijalankan di server lewat fungsi "kelola-pengurus") ===== */
   var dlgAdm = null;
   function panggilAdmin(aksi, muatan) {
@@ -486,7 +555,7 @@
       '<label for="admNama">Nama</label><input id="admNama" maxlength="80" autocomplete="off">' +
       '<label for="admEmail">Email</label><input id="admEmail" type="email" maxlength="120" autocomplete="off" autocapitalize="off">' +
       '<label for="admSandi">Kata sandi sementara (minimal 10 karakter)</label><input id="admSandi" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-      '<label for="admPeran">Peran</label><select id="admPeran"><option value="pengurus">Pengurus</option><option value="super_admin">Super admin</option></select>' +
+      '<label for="admPeran">Jabatan</label><select id="admPeran"><option value="sekretaris">Sekretaris</option><option value="bendahara">Bendahara</option><option value="ketua">Ketua RT</option><option value="super_admin">Super Admin</option></select>' +
       '<p class="sinkron-galat" id="admGalat" role="alert" hidden></p>' +
       '<div class="baris-aksi"><button type="button" class="btn btn-garis" id="admAcak">Buat kata sandi acak</button><button type="submit" class="btn" id="admSimpan">Buat akun</button></div></form></details>' +
       '<div class="baris-aksi"><button type="button" class="btn" id="admTutup">Tutup</button></div>';
@@ -507,14 +576,19 @@
         var info = document.createElement('div'); info.className = 'adm-info';
         var n = document.createElement('b'); n.textContent = p.nama || p.email; info.appendChild(n);
         var em = document.createElement('small'); em.textContent = p.email + (p.saya ? ' (Anda)' : ''); info.appendChild(em);
-        var lencana = document.createElement('small'); lencana.textContent = (p.peran === 'super_admin' ? 'Super admin' : 'Pengurus') + ' · ' + (p.aktif ? 'aktif' : 'NONAKTIF') + ' · Authenticator ' + (p.totp ? 'terpasang' : 'belum dipasang'); info.appendChild(lencana);
+        var lencana = document.createElement('small'); lencana.textContent = labelPeran(p.peran) + ' · ' + (p.aktif ? 'aktif' : 'NONAKTIF') + ' · Authenticator ' + (p.totp ? 'terpasang' : 'belum dipasang'); info.appendChild(lencana);
         baris.appendChild(info);
         if (!p.saya) {
           var a = document.createElement('div'); a.className = 'baris-aksi';
           a.appendChild(tombol(p.aktif ? 'Nonaktifkan' : 'Aktifkan', function () { aksi('aktif', { id: p.id, aktif: !p.aktif }, p.aktif ? 'Akun dinonaktifkan.' : 'Akun diaktifkan.'); }));
-          a.appendChild(tombol(p.peran === 'super_admin' ? 'Jadikan pengurus' : 'Jadikan super admin', function () {
-            if (window.confirm('Ubah peran ' + (p.nama || p.email) + '?')) aksi('peran', { id: p.id, peran: p.peran === 'super_admin' ? 'pengurus' : 'super_admin' }, 'Peran diubah.');
-          }));
+          var pilih = document.createElement('select'); pilih.className = 'adm-jabatan'; pilih.setAttribute('aria-label', 'Ubah jabatan ' + (p.nama || p.email));
+          [['sekretaris', 'Sekretaris'], ['bendahara', 'Bendahara'], ['ketua', 'Ketua RT'], ['super_admin', 'Super Admin']].concat(p.peran === 'pengurus' ? [['pengurus', 'Pengurus (lama)']] : []).forEach(function (o) {
+            var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[0] === p.peran) op.selected = true; pilih.appendChild(op);
+          });
+          pilih.addEventListener('change', function () {
+            if (pilih.value !== p.peran && window.confirm('Ubah jabatan ' + (p.nama || p.email) + ' menjadi ' + labelPeran(pilih.value) + '?')) aksi('peran', { id: p.id, peran: pilih.value }, 'Jabatan diubah.'); else pilih.value = p.peran;
+          });
+          a.appendChild(pilih);
           a.appendChild(tombol('Reset kata sandi', function () {
             var baru = window.prompt('Kata sandi sementara baru untuk ' + (p.nama || p.email) + ' (minimal 10 karakter):', sandiAcak());
             if (baru) aksi('reset_sandi', { id: p.id, sandi: baru }, 'Kata sandi diganti. Sampaikan kata sandi sementara itu lewat jalur aman.');
@@ -570,6 +644,7 @@
       judul: 'Buka panel pengurus',
       petunjuk: 'Ketik kode 6 angka dari Google Authenticator untuk membuka panel di sesi ini.',
       kolom: kolomKode(), tombol: 'Buka panel',
+      aksiLain: { teks: 'Bukan Anda? Ganti akun', fn: function () { putuskan(); } },
       kirim: function (n) {
         var kode = bacaKode(n);
         return tokenSah().then(function (t) {
@@ -580,8 +655,8 @@
           });
         }).then(function (j) {
           simpanSesi(j);
-          try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ }
-          var tujuan = tujuanPanel(); dlg.close(); location.hash = tujuan; location.reload();
+          var tujuan = tujuanPanel(), lanjut = function () { try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ } dlg.close(); location.hash = tujuan; location.reload(); };
+          return catatAktivitas('buka_panel', j.access_token).then(lanjut);
         }, function (e) {
           if (e && e.sesi) { dlg.close(); bukaMasuk(); return; }                   // sesi sudah berakhir: login penuh
           throw e;
@@ -617,6 +692,7 @@
       document.addEventListener('visibilitychange', function () { if (!document.hidden) sinkron(); });
       window.addEventListener('online', function () { sinkron(); });
       if (isi) { new MutationObserver(suntikKartu).observe(isi, { childList: true, subtree: true }); suntikKartu(); }
+      pasangLencana();
       pasangPintuPanel(bukaKodePanel, true);                                   // sesi baru: minta kode Authenticator, bukan PIN
     } else {
       ambilPublik();
