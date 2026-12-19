@@ -243,6 +243,16 @@
     { id: 'surat', label: 'Surat', ikon: 'surat' },
     { id: 'pengaturan', label: 'Pengaturan', ikon: 'atur' }
   ];
+  // Izin jabatan dari server (window.RT_IZIN diisi sinkron.js). Tanpa izin (mode demo/pengunjung): semua boleh. Penegakan sebenarnya di server.
+  function izinBaca(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.baca.atas.indexOf(k) >= 0; }
+  function izinTulis(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.tulis.atas.indexOf(k) >= 0; }
+  var MENU_KUNCI = { warga: 'kk', iuran: 'kas', kas: 'kas', info: 'info', surat: 'surat' };
+  function menuBoleh(id) {
+    if (id === 'pengaturan') return true;
+    if (id === 'ringkas') return izinBaca('kk') || izinBaca('kas') || izinBaca('info') || izinBaca('surat');
+    return izinBaca(MENU_KUNCI[id]);
+  }
+  function menuPertama() { for (var i = 0; i < MENU.length; i++) if (menuBoleh(MENU[i].id)) return MENU[i].id; return 'pengaturan'; }
   var terbuka = DEMO || sessionStorage.getItem('website-rt-buka') === '1';
   var HAL = {};
   var halSebelum = '';
@@ -253,6 +263,7 @@
     if (bag[0] !== 'panel') return { hal: 'publik' };
     var id = bag[1] || 'ringkas';
     if (!MENU.some(function (m) { return m.id === id; })) id = 'ringkas';
+    if (!menuBoleh(id)) id = menuPertama();            // halaman di luar wewenang jabatan: alihkan ke halaman yang boleh
     return { hal: id, arg: bag[2] };
   }
   function pergi(h) { if (location.hash === h) render(); else location.hash = h; }
@@ -280,7 +291,7 @@
     document.title = (panel ? MENU.filter(function (m) { return m.id === r.hal; })[0].label + ' · ' : '') + namaUsaha();
   }
   function gambarNav(aktif) {
-    var html = MENU.map(function (m) {
+    var html = MENU.filter(function (m) { return menuBoleh(m.id); }).map(function (m) {
       return '<a class="nav-item' + (m.id === 'pengaturan' ? ' nav-pisah pengaturan-nav' : '') + '" href="#/panel/' + m.id + '"' + (m.id === aktif ? ' aria-current="page"' : '') + '>' + ik(m.ikon) + '<span>' + m.label + '</span></a>';
     }).join('');
     $('#navSamping').innerHTML = html;
@@ -493,6 +504,7 @@
   function asalTujuan(m) { return m.jenis === 'pindah_masuk' ? (m.asal ? 'Dari ' + m.asal : '') : (m.tujuan ? 'Ke ' + m.tujuan : ''); }
 
   HAL.ringkas = function () {
+    var adaWarga = izinBaca('kk'), adaUang = izinBaca('kas'), adaInfo = izinBaca('info');
     var b = bulanKey(), kkB = kkBulan(b), lunas = kkB.filter(function (k) { return sudahBayar(b, k.id); }).length, pers = kkB.length ? Math.round(lunas / kkB.length * 100) : 0;
     var tetap = kkAktif().filter(function (k) { return k.status === 'tetap'; }).length;
     var l = 0, p = 0; kkAktif().forEach(function (k) { angAktif(k).forEach(function (a) { if (a.jk === 'P') p++; else l++; }); });
@@ -500,21 +512,29 @@
     var nunggak = kkAktif().map(function (k) { return { k: k, t: tunggakan(k) }; }).filter(function (x) { return x.t.length; }).sort(function (a, c) { return c.t.length - a.t.length; });
     var jam = new Date().getHours(), sapa = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
     var ag = infoDatang().slice(0, 3);
-    return '<section class="sapa-kartu"><div><small>' + tglHari(hariIni()) + ' · ' + e(namaRT()) + '</small><h1>' + sapa + ', Pengurus</h1><p>' + (nunggak.length ? nunggak.length + ' KK perlu diingatkan iurannya' : 'Semua iuran lancar') + (ag.length ? ' · agenda berikutnya: ' + e(ag[0].judul) : '') + '.</p></div><div class="baris-aksi"><a class="btn" href="#/panel/warga/baru">' + ik('tambah') + 'Tambah KK</a><a class="btn btn-garis" href="#/panel/info/baru">' + ik('info') + 'Umumkan</a></div></section>' +
-      '<div class="grid grid-4 stagger" style="margin-bottom:16px">' +
-      '<div class="kartu stat p-hijau"><div class="label"><i>' + ik('warga') + '</i>Kepala keluarga</div><div class="nilai" data-hitung="' + kkAktif().length + '">0</div><div class="sub">' + tetap + ' tetap · ' + (D.kk.length - tetap) + ' kontrak</div></div>' +
-      '<div class="kartu stat p-kuning"><div class="label"><i>' + ik('jiwa') + '</i>Jumlah jiwa</div><div class="nilai" data-hitung="' + (l + p) + '">0</div><div class="sub">' + l + ' laki-laki · ' + p + ' perempuan</div></div>' +
-      '<div class="kartu stat p-oranye"><div class="label"><i class="aksen">' + ik('iuran') + '</i>Iuran ' + BULAN[new Date().getMonth()] + '</div><div class="nilai">' + pers + '%</div><div class="batang" role="progressbar" aria-label="Persentase KK lunas" aria-valuenow="' + pers + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pers + '%"></span></div><div class="sub" style="margin-top:6px">' + lunas + ' dari ' + D.kk.length + ' KK lunas</div></div>' +
-      '<div class="kartu stat p-ungu"><div class="label"><i>' + ik('dompet') + '</i>Saldo kas</div><div class="nilai" data-rp data-hitung="' + saldo() + '">0</div><div class="sub"><span class="masuk">+' + rpPendek(km.masuk) + '</span> · <span class="keluar">−' + rpPendek(km.keluar) + '</span> bulan ini</div></div></div>' +
-      '<div class="grid grid-2" style="align-items:start">' +
-      '<section class="kartu"><h2>Kas 6 bulan terakhir <a class="btn btn-garis btn-kecil" href="#/panel/kas">Detail</a></h2>' + grafikKas(6) + '</section>' +
+    var nama = window.RT_AKUN && window.RT_AKUN.nama ? String(window.RT_AKUN.nama).split(' ')[0] : 'Pengurus';
+    var ket = [];
+    if (adaUang) ket.push(nunggak.length ? nunggak.length + ' KK perlu diingatkan iurannya' : 'Semua iuran lancar');
+    if (adaInfo && ag.length) ket.push('agenda berikutnya: ' + e(ag[0].judul));
+    var aksiSapa = (izinTulis('kk') ? '<a class="btn" href="#/panel/warga/baru">' + ik('tambah') + 'Tambah KK</a>' : '') + (izinTulis('info') ? '<a class="btn btn-garis" href="#/panel/info/baru">' + ik('info') + 'Umumkan</a>' : '');
+    var html = '<section class="sapa-kartu"><div><small>' + tglHari(hariIni()) + ' · ' + e(namaRT()) + '</small><h1>' + sapa + ', ' + e(nama) + '</h1><p>' + (ket.length ? ket.join(' · ') + '.' : 'Selamat bekerja.') + '</p></div>' + (aksiSapa ? '<div class="baris-aksi">' + aksiSapa + '</div>' : '') + '</section>';
+    var kartu = '';
+    if (adaWarga) kartu += '<div class="kartu stat p-hijau"><div class="label"><i>' + ik('warga') + '</i>Kepala keluarga</div><div class="nilai" data-hitung="' + kkAktif().length + '">0</div><div class="sub">' + tetap + ' tetap · ' + (D.kk.length - tetap) + ' kontrak</div></div>' +
+      '<div class="kartu stat p-kuning"><div class="label"><i>' + ik('jiwa') + '</i>Jumlah jiwa</div><div class="nilai" data-hitung="' + (l + p) + '">0</div><div class="sub">' + l + ' laki-laki · ' + p + ' perempuan</div></div>';
+    if (adaUang) kartu += '<div class="kartu stat p-oranye"><div class="label"><i class="aksen">' + ik('iuran') + '</i>Iuran ' + BULAN[new Date().getMonth()] + '</div><div class="nilai">' + pers + '%</div><div class="batang" role="progressbar" aria-label="Persentase KK lunas" aria-valuenow="' + pers + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pers + '%"></span></div><div class="sub" style="margin-top:6px">' + lunas + ' dari ' + D.kk.length + ' KK lunas</div></div>' +
+      '<div class="kartu stat p-ungu"><div class="label"><i>' + ik('dompet') + '</i>Saldo kas</div><div class="nilai" data-rp data-hitung="' + saldo() + '">0</div><div class="sub"><span class="masuk">+' + rpPendek(km.masuk) + '</span> · <span class="keluar">−' + rpPendek(km.keluar) + '</span> bulan ini</div></div>';
+    if (kartu) html += '<div class="grid grid-4 stagger" style="margin-bottom:16px">' + kartu + '</div>';
+    var bagian = '';
+    if (adaUang) bagian += '<section class="kartu"><h2>Kas 6 bulan terakhir <a class="btn btn-garis btn-kecil" href="#/panel/kas">Detail</a></h2>' + grafikKas(6) + '</section>' +
       '<section class="kartu"><h2>Perlu diingatkan <span class="lencana bahaya">' + nunggak.length + ' KK</span></h2>' + (nunggak.length ? '<ul class="daftar stagger">' + nunggak.slice(0, 5).map(function (x) {
         return '<li><span class="avatar aksen">' + e(inisial(x.k.kepala)) + '</span><div class="utama-baris"><b>' + e(x.k.kepala) + '</b><small>' + x.t.length + ' bulan' + (nominalKK(x.k) ? ' · ' + rp(x.t.length * nominalKK(x.k)) : '') + '</small></div><a class="btn btn-wa btn-kecil" target="_blank" rel="noopener" href="' + linkPengingat(x.k) + '" aria-label="Kirim pengingat WA ke ' + e(x.k.kepala) + '">' + ik('wa') + 'Ingatkan</a></li>';
-      }).join('') + '</ul>' : kosong('Semua KK lunas. Mantap!', 'cek')) + '</section>' +
-      '<section class="kartu"><h2>Agenda terdekat <a class="btn btn-garis btn-kecil" href="#/panel/info">Kelola</a></h2>' + (ag.length ? '<ul class="daftar stagger">' + ag.map(function (i) { var d = new Date(i.tgl + 'T00:00'); return '<li><div class="tgl-blok" aria-hidden="true"><b>' + d.getDate() + '</b><small>' + BULAN[d.getMonth()].slice(0, 3) + '</small></div><div class="utama-baris"><b>' + e(i.judul) + '</b><small>' + HARI[d.getDay()] + (i.jam ? ', ' + e(i.jam) : '') + (i.tempat ? ' · ' + e(i.tempat) : '') + '</small></div></li>'; }).join('') + '</ul>' : kosong('Belum ada agenda.', 'kalender')) + '</section>' +
-      '<section class="kartu"><h2>Aksi cepat</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">' +
-      '<a class="btn btn-garis" href="#/panel/iuran">' + ik('iuran') + 'Catat iuran</a><a class="btn btn-garis" href="#/panel/kas/baru">' + ik('kas') + 'Catat kas</a>' +
-      '<a class="btn btn-garis" href="#/panel/surat">' + ik('surat') + 'Buat surat</a><a class="btn btn-garis" href="#/panel/info/baru">' + ik('info') + 'Umumkan</a></div></section></div>';
+      }).join('') + '</ul>' : kosong('Semua KK lunas. Mantap!', 'cek')) + '</section>';
+    if (adaInfo) bagian += '<section class="kartu"><h2>Agenda terdekat <a class="btn btn-garis btn-kecil" href="#/panel/info">' + (izinTulis('info') ? 'Kelola' : 'Lihat') + '</a></h2>' + (ag.length ? '<ul class="daftar stagger">' + ag.map(function (i) { var d = new Date(i.tgl + 'T00:00'); return '<li><div class="tgl-blok" aria-hidden="true"><b>' + d.getDate() + '</b><small>' + BULAN[d.getMonth()].slice(0, 3) + '</small></div><div class="utama-baris"><b>' + e(i.judul) + '</b><small>' + HARI[d.getDay()] + (i.jam ? ', ' + e(i.jam) : '') + (i.tempat ? ' · ' + e(i.tempat) : '') + '</small></div></li>'; }).join('') + '</ul>' : kosong('Belum ada agenda.', 'kalender')) + '</section>';
+    var aksi = (izinTulis('kas') ? '<a class="btn btn-garis" href="#/panel/iuran">' + ik('iuran') + 'Catat iuran</a><a class="btn btn-garis" href="#/panel/kas/baru">' + ik('kas') + 'Catat kas</a>' : '') +
+      (izinTulis('surat') ? '<a class="btn btn-garis" href="#/panel/surat">' + ik('surat') + 'Buat surat</a>' : '') + (izinTulis('info') ? '<a class="btn btn-garis" href="#/panel/info/baru">' + ik('info') + 'Umumkan</a>' : '');
+    if (aksi) bagian += '<section class="kartu"><h2>Aksi cepat</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">' + aksi + '</div></section>';
+    if (bagian) html += '<div class="grid grid-2" style="align-items:start">' + bagian + '</div>';
+    return html;
   };
   HAL.ringkasPasca = pasangBagikan;
 
@@ -1442,7 +1462,13 @@
     fT.addEventListener('submit', function (ev) { ev.preventDefault(); tampilan = bacaT(); try { localStorage.setItem(KUNCI_TAMPILAN, JSON.stringify(tampilan)); } catch (x) {} toast('Tampilan disimpan'); });
     $('#resetTampilan').addEventListener('click', function () { try { localStorage.removeItem(KUNCI_TAMPILAN); } catch (x) {} tampilan = {}; document.documentElement.removeAttribute('style'); terapkan({ mode: TEMA.mode, nama: TEMA.nama, font: 'Nunito' }); render(); toast('Tampilan kembali ke bawaan'); });
 
-    $('#cadangan').addEventListener('click', function () { unduh('cadangan-rt-' + hariIni() + '.json', JSON.stringify(D, null, 2), 'application/json'); toast('Cadangan diunduh'); });
+    $('#cadangan').addEventListener('click', function () {
+      if (window.RT_CADANGAN) {                                  // mode cloud: cadangan lengkap dari server (hanya jabatan berwenang)
+        window.RT_CADANGAN().then(function (teks) { unduh('cadangan-rt-' + hariIni() + '.json', teks, 'application/json'); toast('Cadangan lengkap diunduh'); }, function (err) { toast((err && err.message) || 'Cadangan gagal diunduh', 'bahaya'); });
+        return;
+      }
+      unduh('cadangan-rt-' + hariIni() + '.json', JSON.stringify(D, null, 2), 'application/json'); toast('Cadangan diunduh');
+    });
     $('#impJson').addEventListener('change', function () {
       bacaBerkas(this, function (teks) {
         var d; try { d = JSON.parse(teks); } catch (x) { toast('Berkas JSON tidak valid', 'bahaya'); return; }

@@ -19,7 +19,12 @@ Dua proyek terpisah. **Jangan pernah mencampur.**
 3. `20261215100000_peran_jabatan.sql`: menambah jabatan `ketua`, `sekretaris`, `bendahara` (peran `pengurus` lama tetap sah).
 4. `20261215100100_audit_log.sql`: tabel `rt_audit` (hanya-tambah), pencatat otomatis perubahan data, dan `catat_aktivitas`.
 
-**Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 dan 4 (Fase 2) **baru di Staging**; Production menunggu persetujuan pemilik.
+5. `20261216100000_akses_per_jabatan.sql`: fungsi server baca/tulis per jabatan (hanya menambah).
+6. `20261216100100_tutup_akses_langsung.sql`: menutup akses langsung ke tabel dan membatasi galeri per jabatan. **Terapkan hanya setelah tampilan baru berjalan di lingkungan itu.**
+
+7. `20261216100200_cadangan_lengkap.sql`: fungsi `ambil_cadangan()` untuk Super Admin dan Ketua RT (hanya menambah fungsi).
+
+**Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 sampai 5 dan 7 **baru di Staging**; migrasi 6 belum diterapkan di mana pun. Production menunggu persetujuan pemilik.
 
 ## Akun super admin pertama (per lingkungan)
 1. Dasbor Supabase proyek yang bersangkutan, **Authentication, Users, Add user** (centang Auto Confirm).

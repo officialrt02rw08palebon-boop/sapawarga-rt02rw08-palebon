@@ -96,7 +96,7 @@
 
   /* ===== Penyimpanan lokal & pengait localStorage ===== */
   var KUNCI = 'website-rt-data';
-  var K_SESI = 'rt-cloud-sesi', K_DASAR = 'rt-cloud-dasar', K_PUBLIK = 'rt-cloud-publik', K_TERKIRIM = 'rt-cloud-publik-terkirim', K_CADANGAN = 'rt-cloud-cadangan-lokal';
+  var K_SESI = 'rt-cloud-sesi', K_DASAR = 'rt-cloud-dasar', K_PUBLIK = 'rt-cloud-publik', K_TERKIRIM = 'rt-cloud-publik-terkirim', K_CADANGAN = 'rt-cloud-cadangan-lokal', K_IZIN = 'rt-cloud-izin';
   var DEMO = /[?&]demo\b/.test(location.search);
   var LS = window.localStorage, SS = window.sessionStorage;
   var asli = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, hapus: Storage.prototype.removeItem };
@@ -119,6 +119,36 @@
       kk: kk, iuran: {}, kas: [], surat: [], nomorSurat: { tahun: new Date().getFullYear(), urut: 0 }
     });
   }
+  // Izin jabatan berasal dari SERVER (fungsi izin_saya). Di peramban hanya dipakai untuk menu dan penjaga kenyamanan; penegakan sebenarnya di server.
+  var IZIN_KOSONG = { menunggu: true, baca: { atas: [], pengaturan: [] }, tulis: { atas: [], pengaturan: [] } };
+  if (!DEMO && terhubung()) {
+    window.RT_IZIN = json(baca(K_IZIN)) || IZIN_KOSONG;
+    var akun0 = sesi() || {}; window.RT_AKUN = { nama: akun0.nama || '', peran: akun0.peran || '', email: akun0.email || '' };
+    // Cadangan lengkap diambil dari SERVER (hanya Super Admin dan Ketua RT; setiap unduhan tercatat). Salinan di HP hanya sebagian sesuai jabatan.
+    window.RT_CADANGAN = function () {
+      return tokenSah().then(function (t) { return api('/rest/v1/rpc/ambil_cadangan', { method: 'POST', body: '{}' }, t); }).then(function (r) {
+        if (r.status === 403) throw new Error('Hanya Super Admin dan Ketua RT yang dapat mengunduh cadangan lengkap.');
+        periksa(r); return r.json();
+      }).then(function (a) { if (!a) throw new Error('Belum ada data di cloud untuk dicadangkan.'); return JSON.stringify(a.data, null, 2); });
+    };
+  }
+  var sedangTolak = false;
+  function izinLanggar(raw) {                                    // bagian "hanya-baca" yang diubah oleh penyimpanan ini
+    var iz = window.RT_IZIN; if (!iz || iz.menunggu) return [];
+    var baru = json(raw), lama = json(baca(KUNCI)); if (!baru || !lama) return [];
+    var hasil = [], pl = lama.pengaturan || {}, pb = baru.pengaturan || {};
+    iz.baca.atas.forEach(function (k) { if (iz.tulis.atas.indexOf(k) < 0 && !sama(lama[k], baru[k])) hasil.push(k); });
+    iz.baca.pengaturan.forEach(function (k) { if (iz.tulis.pengaturan.indexOf(k) < 0 && !sama(pl[k], pb[k])) hasil.push('pengaturan.' + k); });
+    return hasil;
+  }
+  function labelBagian(k) { return k.indexOf('pengaturan.') === 0 ? 'Pengaturan ' + k.slice(11) : (BAGIAN[k] || k); }
+  function jagaTolak(daftar) {                                   // perubahan dibatalkan, tampilan dimuat ulang dari data yang sah
+    if (sedangTolak) return; sedangTolak = true;
+    setTimeout(function () {
+      window.alert('Jabatan Anda (' + labelPeran((window.RT_AKUN || {}).peran) + ') tidak berwenang mengubah: ' + daftar.map(labelBagian).join(', ') + '.\n\nPerubahan dibatalkan.');
+      location.reload();
+    }, 0);
+  }
   if (!DEMO) {
     Storage.prototype.getItem = function (k) {
       if (this === LS && k === KUNCI && !terhubung()) return dataPublik();
@@ -127,6 +157,7 @@
     Storage.prototype.setItem = function (k, v) {
       if (this === LS && k === KUNCI) {
         if (!terhubung()) return;                      // pengunjung biasa tidak menyimpan data apa pun
+        var larang = izinLanggar(v); if (larang.length) { jagaTolak(larang); return; }
         var h = asli.set.apply(this, arguments); jadwalKirim(); return h;
       }
       return asli.set.apply(this, arguments);
@@ -209,26 +240,41 @@
   /* ===== Tarik, gabung, kirim ===== */
   var status = { s: 'diam', waktu: null, pesan: '' }, jalan = null, ulang = false, perluMuatUlang = false, pemuatanAwal = true;
   function setStatus(s, pesan) { status.s = s; status.pesan = pesan || ''; if (s === 'ok') status.waktu = new Date(); tampilStatus(); }
-  function ambilCloud(token) { return api('/rest/v1/rt_data?id=eq.1&select=data,versi', {}, token).then(periksa).then(function (r) { return r.json(); }).then(function (a) { return a[0] || null; }); }
-  function catatDasar(versi, raw) { tulis(K_DASAR, JSON.stringify({ versi: versi, raw: raw })); }
-  function terbitPublik(token, raw) {
-    var d = json(raw); if (!d) return Promise.resolve();
-    var snap = ringkasPublik(d), str = JSON.stringify(snap);
-    if (str === baca(K_TERKIRIM)) return Promise.resolve();
-    return api('/rest/v1/rt_publik', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: 1, data: snap, diubah: new Date().toISOString() }) }, token)
-      .then(periksa).then(function () { tulis(K_TERKIRIM, str); });
+  // Pembacaan dan penyimpanan lewat fungsi server yang memeriksa jabatan (lihat supabase/migrations/20261216100000_akses_per_jabatan.sql).
+  function ambilCloud(token) { return api('/rest/v1/rpc/ambil_data', { method: 'POST', body: '{}' }, token).then(periksa).then(function (r) { return r.json(); }).then(function (a) { return a || null; }); }
+  function ambilIzin(token) { return api('/rest/v1/rpc/izin_saya', { method: 'POST', body: '{}' }, token).then(periksa).then(function (r) { return r.json(); }); }
+  function simpanIzin(iz) {
+    if (!iz) return; tulis(K_IZIN, JSON.stringify(iz));
+    var s = sesi(); if (s && iz.peran && s.peran !== iz.peran) { s.peran = iz.peran; tulis(K_SESI, JSON.stringify(s)); }
   }
+  function segarkanIzin(token) {                                 // jabatan bisa diubah Super Admin kapan saja; muat ulang bila izin berubah
+    return ambilIzin(token).then(function (iz) { var lama = json(baca(K_IZIN)); simpanIzin(iz); if (!lama || kanon(lama) !== kanon(iz)) perluMuatUlang = true; });
+  }
+  function catatDasar(versi, raw) { tulis(K_DASAR, JSON.stringify({ versi: versi, raw: raw })); }
+  function terbitPublik() { return Promise.resolve(); }                 // ringkasan publik kini dibuat SERVER saat data disimpan
   function buatCloud(token, raw, n) {
-    return api('/rest/v1/rt_data', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ id: 1, data: json(raw) }) }, token).then(function (r) {
-      if (r.status === 409) { if ((n || 0) >= 3) throw new Error('Konflik berulang'); return siklus(token, (n || 0) + 1); }
-      periksa(r); return r.json().then(function (a) { catatDasar(a[0].versi, raw); return terbitPublik(token, raw); });
+    return api('/rest/v1/rpc/buat_data_awal', { method: 'POST', body: JSON.stringify({ p_data: json(raw) }) }, token).then(function (r) {
+      if (r.status === 403) return r.json().then(function (j) {
+        if (/Hanya Super Admin/.test(String((j && j.message) || ''))) throw new Error('Data cloud belum ada. Minta Super Admin atau Ketua RT masuk lebih dulu untuk membuatnya.');
+        var e = new Error('Sesi tidak berlaku'); e.sesi = true; throw e;
+      });
+      periksa(r); return r.json();
+    }).then(function (a) {
+      if (a && a.konflik) { if ((n || 0) >= 3) throw new Error('Konflik berulang'); return siklus(token, (n || 0) + 1); }
+      catatDasar(a.versi, raw);
     });
   }
   function kirim(token, raw, versi, n) {
-    return api('/rest/v1/rt_data?id=eq.1&versi=eq.' + versi, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data: json(raw) }) }, token)
+    return api('/rest/v1/rpc/simpan_data', { method: 'POST', body: JSON.stringify({ p_versi: versi, p_data: json(raw) }) }, token)
       .then(periksa).then(function (r) { return r.json(); }).then(function (a) {
-        if (!a.length) { if (n >= 4) throw new Error('Konflik berulang, coba lagi nanti'); return siklus(token, n + 1); }   // seseorang menyimpan lebih dulu
-        catatDasar(a[0].versi, raw); return terbitPublik(token, raw);
+        if (a && (a.konflik || a.belum_ada)) { if (n >= 4) throw new Error('Konflik berulang, coba lagi nanti'); return siklus(token, n + 1); }   // seseorang menyimpan lebih dulu
+        if (!a || !a.ok) throw new Error('Penyimpanan gagal');
+        if (a.ditolak && a.ditolak.length) {                    // server menolak sebagian: tampilan kembali ke data yang sah
+          var proy = JSON.stringify(a.data); tulis(KUNCI, proy); catatDasar(a.versi, proy); perluMuatUlang = true;
+          tampilBar('Sebagian perubahan ditolak server karena di luar wewenang jabatan Anda: ' + a.ditolak.map(labelBagian).join(', ') + '.', 'Muat ulang', function () { location.reload(); });
+          return;
+        }
+        catatDasar(a.versi, raw);
       });
   }
   function siklus(token, n) {
@@ -255,7 +301,7 @@
     if (!terhubung()) return Promise.resolve();
     if (jalan) { ulang = true; return jalan; }
     setStatus('proses');
-    jalan = tokenSah().then(function (t) { return siklus(t, 0); }).then(function () {
+    jalan = tokenSah().then(function (t) { return segarkanIzin(t).then(function () { return siklus(t, 0); }); }).then(function () {
       setStatus('ok'); selesaiSinkron();
     }, function (e) {
       if (e && e.sesi) { setStatus('sesi', 'Sesi cloud berakhir. Masuk lagi untuk melanjutkan sinkronisasi.'); tampilBar('Sesi cloud berakhir. Data tetap aman di perangkat ini.', 'Masuk lagi', bukaMasuk); }
@@ -412,7 +458,7 @@
         tulis(KUNCI, raw); catatDasar(jauh.versi, raw);
       } else if (lokalRaw) { return buatCloud(j.access_token, lokalRaw, 0); }                                         // data lama perangkat ini menjadi data awal cloud
     });
-    var awal = awal0.then(function () { return ambilProfil(j); }).then(function (nama) { if (nama) simpanSesi(j, { peran: peran, nama: nama }); return catatAktivitas('masuk', j.access_token); });
+    var awal = awal0.then(function () { return ambilProfil(j); }).then(function (nama) { if (nama) simpanSesi(j, { peran: peran, nama: nama }); return catatAktivitas('masuk', j.access_token); }).then(function () { return ambilIzin(j.access_token).then(simpanIzin); });
     return awal.then(function () {
       try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ }
       location.hash = '#/panel/ringkas'; location.reload();
@@ -422,7 +468,7 @@
     if (!window.confirm('Keluar dari perangkat ini?\n\nData di perangkat ini akan dihapus. Data tetap aman di cloud dan bisa dipulihkan dengan masuk lagi.')) return;
     sinkron().then(function () {
       var s = sesi();
-      var selesai = function () { [K_SESI, K_DASAR, K_TERKIRIM, K_CADANGAN, KUNCI].forEach(hapus); try { SS.removeItem('website-rt-buka'); } catch (x) { /* abaikan */ } location.hash = '#/'; location.reload(); };
+      var selesai = function () { [K_SESI, K_DASAR, K_TERKIRIM, K_CADANGAN, K_IZIN, KUNCI].forEach(hapus); try { SS.removeItem('website-rt-buka'); } catch (x) { /* abaikan */ } location.hash = '#/'; location.reload(); };
       if (s && s.access_token) catatAktivitas('keluar', s.access_token).then(function () { return api('/auth/v1/logout', { method: 'POST' }, s.access_token); }).then(selesai, selesai); else selesai();
     });
   }
@@ -503,6 +549,8 @@
   function ketAudit(a) {
     var d = a.detail || {}, aks = a.aksi, hasil = a.hasil === 'gagal' ? ' (GAGAL)' : '';
     if (aks === 'ubah') return 'Mengubah ' + Object.keys(d.bagian || {}).map(function (k) { var b = d.bagian[k] || {}; return (BAGIAN[k] || k) + (b.sebelum != null || b.sesudah != null ? ' (' + (b.sebelum == null ? '?' : b.sebelum) + ' → ' + (b.sesudah == null ? '?' : b.sesudah) + ')' : ''); }).join(', ');
+    if (aks === 'tolak') return 'DITOLAK server: mencoba mengubah bagian di luar wewenang (' + (d.bagian || []).map(labelBagian).join(', ') + ')';
+    if (aks === 'cadangan') return 'Mengunduh cadangan lengkap';
     if (aks === 'buat') return 'Data awal dibuat';
     if (aks === 'masuk') return 'Masuk dengan Authenticator';
     if (aks === 'buka_panel') return 'Membuka panel';
@@ -656,7 +704,7 @@
         }).then(function (j) {
           simpanSesi(j);
           var tujuan = tujuanPanel(), lanjut = function () { try { SS.setItem('website-rt-buka', '1'); } catch (x) { /* abaikan */ } dlg.close(); location.hash = tujuan; location.reload(); };
-          return catatAktivitas('buka_panel', j.access_token).then(lanjut);
+          return catatAktivitas('buka_panel', j.access_token).then(function () { return ambilIzin(j.access_token).then(simpanIzin, function () { /* abaikan */ }); }).then(lanjut);
         }, function (e) {
           if (e && e.sesi) { dlg.close(); bukaMasuk(); return; }                   // sesi sudah berakhir: login penuh
           throw e;

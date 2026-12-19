@@ -42,5 +42,13 @@ const idMenu = [...menu.matchAll(/id:\s*'(\w+)'/g)].map((m) => m[1]);
 catat('daftar menu panel terbaca (' + idMenu.join(', ') + ')', idMenu.length >= 5);
 idMenu.forEach((id) => catat('menu "' + id + '" punya halaman HAL.' + id, new RegExp('HAL\\.' + id + '\\s*=\\s*function').test(app)));
 
+// 6. Peramban tidak boleh menyentuh tabel data langsung (hanya lewat fungsi server yang memeriksa jabatan)
+const semuaJs = berkas.filter((p) => p.endsWith('.js') && !/xlsx\.js$/.test(p));
+semuaJs.forEach((p) => { const isi = fs.readFileSync(p, 'utf8'); const nama = path.relative(akar, p);
+  catat(nama + ' tidak mengakses tabel rt_data langsung', isi.indexOf('/rest/v1/rt_data') < 0);
+  const tulisPublik = /rest\/v1\/rt_publik[^']*'\s*,\s*\{\s*method:\s*'(POST|PATCH|PUT|DELETE)'/.test(isi);
+  catat(nama + ' tidak menulis ke rt_publik (dibuat server)', !tulisPublik); });
+catat('sinkron.js memakai fungsi server ambil_data, simpan_data, izin_saya', ['rpc/ambil_data', 'rpc/simpan_data', 'rpc/izin_saya'].every((k) => fs.readFileSync(path.join(akar, 'sinkron.js'), 'utf8').indexOf(k) > 0));
+
 console.log(gagal.length ? '\n' + gagal.length + ' pemeriksaan GAGAL. Jangan digabung ke main.' : '\nSemua pemeriksaan lulus.');
 process.exit(gagal.length ? 1 : 0);
