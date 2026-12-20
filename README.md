@@ -46,15 +46,17 @@ Pembacaan dan penyimpanan data lewat fungsi database yang memeriksa jabatan. Yan
 
 | Bagian data | Super Admin | Ketua RT | Sekretaris | Bendahara |
 |---|---|---|---|---|
-| Data warga, KK, mutasi | tidak ada | baca | **tulis** | baca, tanpa NIK dan No. KK |
-| Surat dan nomor surat | tidak ada | baca | **tulis** | tidak ada |
-| Pengumuman, agenda, galeri | tidak ada | baca | **tulis** | baca |
-| Kas, iuran, arisan | tidak ada | baca | tidak ada | **tulis** |
-| Besaran iuran dan cara bayar | tidak ada | baca | tidak ada | **tulis** |
+| Data warga, KK, mutasi | baca | baca | **tulis** | baca, tanpa NIK dan No. KK |
+| Surat dan nomor surat | baca | baca | **tulis** | tidak ada |
+| Pengumuman, agenda, galeri | baca | baca | **tulis** | baca |
+| Kas, iuran, arisan | baca | baca | tidak ada | **tulis** |
+| Besaran iuran dan cara bayar | baca | baca | tidak ada | **tulis** |
 | Identitas RT dan kontak pengurus | **tulis** | **tulis** | baca | baca |
 | Riwayat aktivitas | baca | baca | tidak ada | tidak ada |
 | Unduh cadangan lengkap (tercatat) | **ya** | **ya** | tidak | tidak |
 | Kelola akun dan jabatan | **ya** | tidak | tidak | tidak |
+
+Super Admin dapat **melihat semua menu** untuk pengecekan, tetapi hanya mengubah identitas RT dan kontak pengurus (dan mengelola akun); data operasional hanya diubah jabatan yang berwenang.
 
 Matriks ini hanya ditulis di satu tempat: fungsi `izin_peran()` di `supabase/migrations/20261216100000_akses_per_jabatan.sql`. Ringkasan publik dibuat server dari data lengkap. PIN lama tidak pernah dikirim ke siapa pun.
 

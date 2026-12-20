@@ -8,7 +8,7 @@ Jangan memasukkan data warga asli.
 Unggah isi paket ke branch **develop**, tunggu build Staging **Success**. Saat pertama dibuka, mungkin perlu satu kali muat ulang karena tampilan baru mengambil izin dari server.
 
 ## Uji 1: Sekretaris
-- Menu: **Ringkas, Warga, Info, Surat, Pengaturan**. Tidak ada **Iuran** dan **Kas**.
+- Menu: **Ringkas, Warga, Info, Surat, Pengaturan**. Tidak ada **Iuran** dan **Kas**. (Super Admin melihat semuanya, hanya-baca.)
 - Ringkas: ada kepala keluarga, jiwa, dan agenda. **Tidak ada** saldo kas, iuran, atau grafik kas.
 - Tambah satu KK atau satu pengumuman: harus tersimpan. Buka `#/panel/kas` di alamat: harus dialihkan ke halaman lain.
 
@@ -22,8 +22,10 @@ Unggah isi paket ke branch **develop**, tunggu build Staging **Success**. Saat p
 - Di **Pengaturan**, ubah satu kata di identitas RT atau kontak pengurus: harus tersimpan.
 
 ## Uji 4: Super Admin
-- Hanya menu **Pengaturan**. Coba buka `#/panel/ringkas`: dialihkan ke Pengaturan.
-- **Kelola pengurus** dan **Riwayat aktivitas** tetap ada. Identitas RT bisa diubah.
+- **Semua menu terlihat** (Ringkas, Warga, Iuran, Kas, Info, Surat, Pengaturan) untuk pengecekan. Isinya hanya untuk **dilihat**.
+- Coba ubah data warga atau kas: harus dibatalkan dengan pesan "tidak berwenang". Identitas RT dan kontak pengurus bisa diubah.
+- **Kelola pengurus**, **Riwayat aktivitas**, dan **Unduh cadangan** tersedia.
+- Supaya sama dengan yang dilihat jabatan lain, masuk juga sebagai Sekretaris atau Bendahara bila perlu membandingkan tampilan.
 
 ## Uji 5: riwayat
 Sebagai Ketua atau Super Admin, buka **Riwayat aktivitas**: upaya yang dibatalkan server tampil sebagai "DITOLAK server: mencoba mengubah bagian di luar wewenang ...", lengkap dengan pelaku dan jabatannya.

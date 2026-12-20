@@ -24,7 +24,9 @@ Dua proyek terpisah. **Jangan pernah mencampur.**
 
 7. `20261216100200_cadangan_lengkap.sql`: fungsi `ambil_cadangan()` untuk Super Admin dan Ketua RT (hanya menambah fungsi).
 
-**Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 sampai 5 dan 7 **baru di Staging**; migrasi 6 belum diterapkan di mana pun. Production menunggu persetujuan pemilik.
+8. `20261217100000_super_admin_baca_semua.sql`: Super Admin boleh melihat semua bagian data (hanya-baca); menulis tetap hanya identitas dan kontak.
+
+**Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 sampai 5, 7, dan 8 **baru di Staging**; migrasi 6 belum diterapkan di mana pun. Production menunggu persetujuan pemilik.
 
 ## Akun super admin pertama (per lingkungan)
 1. Dasbor Supabase proyek yang bersangkutan, **Authentication, Users, Add user** (centang Auto Confirm).
