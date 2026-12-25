@@ -22,6 +22,8 @@ Penghubung antara halaman dan Supabase ada di `sinkron.js`. File `app.js` tetap 
 - **Pengurus** yang sudah login punya salinan data di perangkatnya; tiap perubahan dikirim ke Supabase dan perubahan pengurus lain digabung otomatis.
 - PIN 4 angka bawaan template tidak dipakai lagi. Di perangkat yang sudah terhubung, tiap sesi baru (tab atau browser dibuka ulang) panel meminta **kode 6 angka Google Authenticator**.
 
+Panduan rilis ke Production: `PANDUAN-RILIS-PRODUCTION.md`.
+
 Skema database dan fungsi server ada di `supabase/` dan panduan pemasangannya di `PANDUAN-SETUP.md`. Berkas `*.md`, `supabase/`, dan `.claude/` tidak ikut tayang di website (lihat `.assetsignore`).
 
 ## Fitur
@@ -67,7 +69,7 @@ Ada dua lingkungan yang terpisah penuh: **Production** (branch `main`, data RT a
 ## Deploy dan perubahan
 
 1. Ubah berkas di repo ini lalu `git push` ke `main`. Cloudflare membangun dan men-deploy otomatis (nama proyek di Cloudflare harus sama dengan `name` di `wrangler.jsonc`).
-2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v16` menjadi `v17`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
+2. **Setiap kali berkas situs berubah, naikkan `CACHE` di `sw.js`** (mis. `website-rt-v17` menjadi `v18`). Kalau tidak, HP pengurus bisa terus memakai berkas lama dari cache.
 3. Perubahan database (SQL, RLS) dan fungsi server dilakukan di Supabase, bukan lewat push ke GitHub.
 
 ## Keamanan

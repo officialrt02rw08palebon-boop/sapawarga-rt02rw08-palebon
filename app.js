@@ -102,7 +102,8 @@
     var p = D.pengaturan, t = tarifKK(k);
     return t === 'penuh' ? (Number(p.iuran) || 0) : t === 'sampah' ? (Number(p.iuranSampah) || 0) : t === 'kontrak' ? (Number(p.iuranKontrak) || Number(p.iuran) || 0) : t === 'manual' ? (Number(k.tarifNominal) || 0) : 0;
   }
-  function labelTarif(k) { var t = tarifKK(k), n = nominalKK(k), nm = {}; TARIF.forEach(function (x) { nm[x[0]] = x[1]; }); return nm[t] + (t === 'tidak' ? '' : n ? ' ' + rp(n) : ' (nominal belum diatur)'); }
+  // Jabatan tanpa akses keuangan hanya melihat nama tarif, tanpa angka bawaan yang menyesatkan.
+  function labelTarif(k) { var t = tarifKK(k), n = nominalKK(k), nm = {}; TARIF.forEach(function (x) { nm[x[0]] = x[1]; }); if (!izinBaca('kas')) return nm[t]; return nm[t] + (t === 'tidak' ? '' : n ? ' ' + rp(n) : ' (nominal belum diatur)'); }
   function jmlNominal(daftar) { return daftar.reduce(function (s, k) { return s + nominalKK(k); }, 0); }
   function subIuran() { var p = D.pengaturan, a = []; if (+p.iuran > 0) a.push('Penuh ' + rp(p.iuran)); if (+p.iuranSampah > 0) a.push('Hanya sampah ' + rp(p.iuranSampah)); if (+p.iuranKontrak > 0) a.push('Kontrak ' + rp(p.iuranKontrak)); return a.length ? a.join(' · ') : 'Nominal iuran belum ditetapkan'; }
   // Pembagian satu pembayaran ke pos: iuran penuh dibagi sesuai Pengaturan; tarif lain seluruhnya masuk pos sampah.
@@ -246,6 +247,8 @@
   // Izin jabatan dari server (window.RT_IZIN diisi sinkron.js). Tanpa izin (mode demo/pengunjung): semua boleh. Penegakan sebenarnya di server.
   function izinBaca(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.baca.atas.indexOf(k) >= 0; }
   function izinTulis(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.tulis.atas.indexOf(k) >= 0; }
+  function izinBacaPeng(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.baca.pengaturan.indexOf(k) >= 0; }
+  function izinTulisPeng(k) { var z = window.RT_IZIN; return !z || !!z.menunggu || z.tulis.pengaturan.indexOf(k) >= 0; }
   var MENU_KUNCI = { warga: 'kk', iuran: 'kas', kas: 'kas', info: 'info', surat: 'surat' };
   function menuBoleh(id) {
     if (id === 'pengaturan') return true;
@@ -546,7 +549,7 @@
       '<div id="daftarWarga"></div>';
   };
   function kartuKK(k, arsip) {
-    var t = tunggakan(k).length, jml = arsip ? k.anggota.length : angAktif(k).length;
+    var t = izinBaca('kas') ? tunggakan(k).length : 0, jml = arsip ? k.anggota.length : angAktif(k).length;
     var lencanaArsip = arsip ? '<span class="lencana ' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'netral' : 'aksen') + '">' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'Meninggal' : 'Pindah') + (k.keluar && k.keluar.tgl ? ' · ' + e(tglPanjang(k.keluar.tgl)) : '') + '</span>' : '<span class="lencana ' + (k.status === 'kontrak' ? 'aksen' : '') + '">' + (k.status === 'kontrak' ? 'Kontrak' : 'Tetap') + '</span>';
     var bantuan = (k.bansos || []).length ? '<span class="lencana netral">Bantuan ' + k.bansos.length + '</span>' : '';
     return '<button class="kartu kk-kartu" data-kk="' + k.id + '" aria-label="Detail KK ' + e(k.kepala) + '"><div class="atas-kk"><span class="avatar' + (k.status === 'kontrak' ? ' aksen' : '') + '">' + e(inisial(k.kepala)) + '</span><div class="utama-baris" style="min-width:0;flex:1"><b style="display:block">' + e(k.kepala) + '</b><small class="mono" style="color:var(--redup)">KK ' + e(k.noKK) + '</small></div></div>' +
@@ -699,10 +702,10 @@
     return '<h3 style="font-size:15px;margin:16px 0 8px">Bantuan sosial</h3><ul class="daftar">' + b.map(function (x) { return '<li><div class="utama-baris"><b>' + e(namaProgram(x)) + (x.tahun ? ' · ' + e(x.tahun) : '') + '</b><small>' + (x.anggotaId ? 'Penerima: ' + e(namaAnggota(k, x.anggotaId)) : 'Seluruh KK') + (x.ket ? ' · ' + e(x.ket) : '') + '</small></div><button class="btn btn-hapus btn-kecil" data-hapus-bansos="' + x.id + '">Hapus</button></li>'; }).join('') + '</ul>';
   }
   function detailKK(id) {
-    var k = cariKK(id), t = tunggakan(k), arsip = !aktifK(k), tampil = arsip ? k.anggota : angAktif(k), keluar = arsip ? [] : k.anggota.filter(function (a) { return !aktifA(a); });
+    var k = cariKK(id), t = izinBaca('kas') ? tunggakan(k) : [], arsip = !aktifK(k), tampil = arsip ? k.anggota : angAktif(k), keluar = arsip ? [] : k.anggota.filter(function (a) { return !aktifA(a); });
     var ket = function (a) { var s = lencanaRentan(a); return s.length ? s.map(function (x) { return '<span class="lencana netral">' + e(x) + '</span>'; }).join(' ') : ''; };
     modal('<div class="modal-kepala"><div><h2 id="modalJudul">' + e(k.kepala) + '</h2><p style="margin:4px 0 0;color:var(--redup)"><span class="mono">KK ' + e(k.noKK) + '</span> · ' + e(k.alamat) + '</p></div><button class="ikon-btn" data-tutup aria-label="Tutup">' + ik('tutup') + '</button></div>' +
-      '<div class="baris-aksi" style="margin-bottom:14px">' + (arsip ? '<span class="lencana ' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'netral' : 'aksen') + '">' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'Meninggal' : 'Pindah keluar') + (k.keluar && k.keluar.tgl ? ' · ' + e(tglPanjang(k.keluar.tgl)) : '') + '</span>' : '<span class="lencana ' + (k.status === 'kontrak' ? 'aksen' : '') + '">' + (k.status === 'kontrak' ? 'Kontrak' : 'Tetap') + '</span>') + '<span class="lencana netral">' + tampil.length + ' jiwa</span>' + (arsip ? '' : '<span class="lencana netral">Iuran ' + e(labelTarif(k)) + '</span>') + (t.length ? '<span class="lencana bahaya">Tunggakan ' + t.length + ' bln' + (nominalKK(k) ? ' · ' + rp(t.length * nominalKK(k)) : '') + '</span>' : (arsip ? '' : '<span class="lencana">Iuran lancar</span>')) + '</div>' +
+      '<div class="baris-aksi" style="margin-bottom:14px">' + (arsip ? '<span class="lencana ' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'netral' : 'aksen') + '">' + (k.keluar && k.keluar.jenis === 'meninggal' ? 'Meninggal' : 'Pindah keluar') + (k.keluar && k.keluar.tgl ? ' · ' + e(tglPanjang(k.keluar.tgl)) : '') + '</span>' : '<span class="lencana ' + (k.status === 'kontrak' ? 'aksen' : '') + '">' + (k.status === 'kontrak' ? 'Kontrak' : 'Tetap') + '</span>') + '<span class="lencana netral">' + tampil.length + ' jiwa</span>' + (arsip ? '' : '<span class="lencana netral">Iuran ' + e(labelTarif(k)) + '</span>') + (t.length ? '<span class="lencana bahaya">Tunggakan ' + t.length + ' bln' + (nominalKK(k) ? ' · ' + rp(t.length * nominalKK(k)) : '') + '</span>' : (arsip || !izinBaca('kas') ? '' : '<span class="lencana">Iuran lancar</span>')) + '</div>' +
       (arsip && k.keluar && (k.keluar.tujuan || k.keluar.ket) ? '<p style="margin:0 0 12px;color:var(--redup)">' + (k.keluar.tujuan ? 'Tujuan: ' + e(k.keluar.tujuan) + '. ' : '') + e(k.keluar.ket) + '</p>' : '') +
       '<div class="tabel-wadah"><table><thead><tr><th>Nama</th><th>Hubungan</th><th>NIK</th><th>L/P</th><th class="angka">Umur</th><th>Pekerjaan</th><th>Keterangan</th></tr></thead><tbody>' + tampil.map(function (a) { return '<tr><td><b>' + e(a.nama) + '</b></td><td>' + e(a.hubungan) + '</td><td class="mono">' + e(a.nik) + '</td><td>' + e(a.jk) + '</td><td class="angka">' + umur(a.tglLahir) + '</td><td>' + e(a.pekerjaan) + '</td><td style="white-space:normal">' + ket(a) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (keluar.length ? '<h3 style="font-size:15px;margin:16px 0 8px">Tidak lagi tercatat</h3><ul class="daftar">' + keluar.map(function (a) { var x = a.keluar || {}; return '<li><div class="utama-baris"><b>' + e(a.nama) + '</b><small>' + e(NAMA_MUTASI[x.jenis] || 'Nonaktif') + ' · ' + e(tglPanjang(x.tgl)) + (x.tujuan ? ' · ke ' + e(x.tujuan) : '') + (x.ket ? ' · ' + e(x.ket) : '') + '</small></div></li>'; }).join('') + '</ul>' : '') +
@@ -747,7 +750,7 @@
       bid('fAlamat', 'Alamat / blok', '<input id="fAlamat" name="alamat" required value="' + e(k.alamat) + '" placeholder="Blok A No. 1">') +
       bid('fStatus', 'Status tinggal', '<select id="fStatus" name="status"><option value="tetap"' + (k.status === 'tetap' ? ' selected' : '') + '>Tetap</option><option value="kontrak"' + (k.status === 'kontrak' ? ' selected' : '') + '>Kontrak / kos</option></select>') +
       bid('fWA', 'No. WhatsApp', '<input id="fWA" name="wa" inputmode="tel" value="' + e(k.wa) + '" placeholder="0812…">') +
-      bid('fTarif', 'Jenis iuran', '<select id="fTarif" name="tarif">' + TARIF.map(function (t) { var tt = { tarif: t[0], status: k.status }; var nm = t[0] === 'penuh' ? D.pengaturan.iuran : t[0] === 'sampah' ? D.pengaturan.iuranSampah : t[0] === 'kontrak' ? D.pengaturan.iuranKontrak : 0; return '<option value="' + t[0] + '"' + (t[0] === tarifKK(k) ? ' selected' : '') + '>' + t[1] + (+nm > 0 ? ' (' + rp(nm) + ')' : '') + '</option>'; }).join('') + '</select>', 'Penuh untuk bapak, "Hanya sampah" untuk janda, dan seterusnya. Nominal tiap jenis diatur di Pengaturan. Bisa diubah kapan saja.') +
+      bid('fTarif', 'Jenis iuran', '<select id="fTarif" name="tarif">' + TARIF.map(function (t) { var tt = { tarif: t[0], status: k.status }; var nm = t[0] === 'penuh' ? D.pengaturan.iuran : t[0] === 'sampah' ? D.pengaturan.iuranSampah : t[0] === 'kontrak' ? D.pengaturan.iuranKontrak : 0; return '<option value="' + t[0] + '"' + (t[0] === tarifKK(k) ? ' selected' : '') + '>' + t[1] + (izinBaca('kas') && +nm > 0 ? ' (' + rp(nm) + ')' : '') + '</option>'; }).join('') + '</select>', 'Penuh untuk bapak, "Hanya sampah" untuk janda, dan seterusnya. Nominal tiap jenis diatur di Pengaturan. Bisa diubah kapan saja.') +
       '<div data-blok="manual"' + (k.tarif === 'manual' ? '' : ' hidden') + '>' + bid('fTarifNom', 'Nominal iuran manual (Rp)', '<input id="fTarifNom" name="tarifNominal" inputmode="numeric" value="' + e(k.tarifNominal || '') + '">') + '</div>' +
       (baru ? bid('fAsal', 'Pindah masuk dari (opsional)', '<input id="fAsal" name="asal" placeholder="Alamat sebelumnya, bila warga pindahan">', 'Bila diisi, tercatat sebagai mutasi pindah masuk.') + bid('fTglMasuk', 'Tanggal masuk', '<input id="fTglMasuk" name="tglMasuk" type="date" value="' + hariIni() + '">', 'Awal tagihan iuran dan tanggal mutasi.') : '') + '</div>' +
       '<h3 style="font-size:15px;margin:6px 0 10px">Anggota keluarga</h3><div id="wadahAnggota">' + ang.map(barisAnggota).join('') + '</div>' +
@@ -1400,7 +1403,23 @@
     }).join('') || kosong('Belum ada pengurus.', 'warga');
   }
   function bacaPengurus() { return $$('[data-pengurus]').map(function (b) { return { jabatan: $('[name=jabatan]', b).value.trim(), nama: $('[name=nama]', b).value.trim(), wa: waNomor($('[name=wa]', b).value) }; }); }
+  // Halaman Pengaturan menurut jabatan: yang tidak boleh dilihat disembunyikan (bukan angka bawaan), yang tidak boleh diubah dikunci.
+  function sesuaikanIzinPengaturan() {
+    var f = $('#fIdentitas'); if (!f) return;
+    var tulisIden = izinTulisPeng('rt'), bacaUang = izinBacaPeng('iuran'), tulisUang = izinTulisPeng('iuran');
+    ['rt', 'rw', 'kelurahan', 'kecamatan', 'kota', 'provinsi', 'alamat', 'ketua'].forEach(function (n) { var e1 = f.elements[n]; if (e1) e1.disabled = !tulisIden; });
+    ['iuran', 'iuranMulai', 'iuranMeja', 'caraBayar'].forEach(function (n) {
+      var e2 = f.elements[n]; if (!e2) return; e2.disabled = !tulisUang;
+      if (!bacaUang) { var w = e2.closest('.bidang'); if (w) w.style.display = 'none'; }
+    });
+    var kirim = f.querySelector('button[type=submit]'); if (kirim && !tulisIden && !tulisUang) kirim.style.display = 'none';
+    var kp = $('#kartuPembagian');
+    if (kp) { if (!bacaUang) kp.style.display = 'none'; else if (!tulisUang) $$('input, textarea, select, button', kp).forEach(function (x) { x.disabled = true; }); }
+    if (!izinTulis('pengurus')) ['#tambahPengurus', '#simpanPengurus'].forEach(function (s) { var b = $(s); if (b) b.style.display = 'none'; }), $$('#daftarPengurus input, #daftarPengurus button').forEach(function (x) { x.disabled = true; });
+    if (!izinTulisPeng('logo')) $$('#kartuLogo input, #kartuLogo button, #kartuLogo label.btn').forEach(function (x) { if (x.tagName === 'LABEL') x.style.display = 'none'; else x.disabled = true; });
+  }
   HAL.pengaturanPasca = function () {
+    setTimeout(sesuaikanIzinPengaturan, 0);
     gambarPengurus();
     $('#fIdentitas').addEventListener('submit', function (ev) {
       ev.preventDefault(); var f = ev.target;

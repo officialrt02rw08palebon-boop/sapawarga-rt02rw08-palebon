@@ -26,6 +26,8 @@ Dua proyek terpisah. **Jangan pernah mencampur.**
 
 8. `20261217100000_super_admin_baca_semua.sql`: Super Admin boleh melihat semua bagian data (hanya-baca); menulis tetap hanya identitas dan kontak.
 
+Rencana mundur dan pemulihan data ada di `rollback/`. Panduan rilis: `../PANDUAN-RILIS-PRODUCTION.md`.
+
 **Status per lingkungan:** migrasi 1 dan 2 ada di Production dan Staging. Migrasi 3 sampai 5, 7, dan 8 **baru di Staging**; migrasi 6 belum diterapkan di mana pun. Production menunggu persetujuan pemilik.
 
 ## Akun super admin pertama (per lingkungan)

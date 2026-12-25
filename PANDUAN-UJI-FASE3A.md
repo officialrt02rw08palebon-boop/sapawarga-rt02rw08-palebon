@@ -11,11 +11,14 @@ Unggah isi paket ke branch **develop**, tunggu build Staging **Success**. Saat p
 - Menu: **Ringkas, Warga, Info, Surat, Pengaturan**. Tidak ada **Iuran** dan **Kas**. (Super Admin melihat semuanya, hanya-baca.)
 - Ringkas: ada kepala keluarga, jiwa, dan agenda. **Tidak ada** saldo kas, iuran, atau grafik kas.
 - Tambah satu KK atau satu pengumuman: harus tersimpan. Buka `#/panel/kas` di alamat: harus dialihkan ke halaman lain.
+- Formulir KK: pilihan **Jenis iuran** hanya berisi nama tarif, **tanpa angka rupiah**. Detail KK **tanpa** lencana "Nunggak" atau "Iuran lancar".
+- **Pengaturan**: tidak ada kolom iuran dan kartu Pembagian iuran; identitas RT terkunci (hanya-baca).
 
 ## Uji 2: Bendahara
 - Menu: **Ringkas, Warga, Iuran, Kas, Info, Pengaturan**. Tidak ada **Surat**.
 - Halaman **Warga**: hanya nama; NIK dan No. KK **tidak ada**.
 - Catat satu transaksi kas: harus tersimpan. Coba tambah atau ubah warga: harus muncul pesan "tidak berwenang ... Perubahan dibatalkan".
+- **Pengaturan**: kolom besaran iuran bisa diubah (mis. 50.000, lalu **Simpan identitas**); kolom identitas RT terkunci. Setelah itu, masuk sebagai **Ketua**: besaran 50.000 terlihat tetapi terkunci, dan formulir KK (Bendahara atau Ketua) menampilkan nominal 50.000.
 
 ## Uji 3: Ketua RT
 - Semua menu terlihat, tetapi hanya untuk **melihat**. Coba ubah data warga atau kas: dibatalkan dengan pesan.
